@@ -26,13 +26,45 @@
     });
   });
 
-  /* header shadow */
+  /* header shadow + auto-hide on scroll down (reveal on scroll up / at top) */
   var header = document.getElementById('siteHeader');
-  function onScroll() {
-    if (header) header.classList.toggle('scrolled', window.scrollY > 8);
+  var lastScrollY = window.scrollY;
+  var ticking = false;
+  function updateHeader() {
+    ticking = false;
+    var y = window.scrollY;
+    if (!header) return;
+    header.classList.toggle('scrolled', y > 8);
+    if (y <= 72) {
+      header.classList.remove('header-hidden');
+    } else if (y > lastScrollY + 4) {
+      header.classList.add('header-hidden');
+    } else if (y < lastScrollY - 4) {
+      header.classList.remove('header-hidden');
+    }
+    lastScrollY = y;
   }
-  onScroll();
+  function onScroll() {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(updateHeader);
+    }
+  }
+  updateHeader();
   window.addEventListener('scroll', onScroll, { passive: true });
+
+  /* back buttons: use history when coming from the same site, else fall back to href */
+  document.querySelectorAll('[data-back]').forEach(function (el) {
+    el.addEventListener('click', function (ev) {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+      var sameSite = false;
+      try { sameSite = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+      if (sameSite && window.history.length > 1) {
+        ev.preventDefault();
+        window.history.back();
+      }
+    });
+  });
 
   /* active navigation */
   var page = document.body.dataset.page;

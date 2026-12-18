@@ -209,9 +209,12 @@ html[data-theme="light"] .bg::after { opacity: 0.07; }
   height: var(--header-h);
   display: flex;
   align-items: center;
-  transition: background-color 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
+  transition: transform 0.38s var(--ease-out), background-color 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
   border-bottom: 1px solid transparent;
+  will-change: transform;
 }
+.site-header.header-hidden { transform: translateY(-105%); }
+.site-header:focus-within { transform: none; }
 .site-header.scrolled {
   background: var(--header-bg);
   -webkit-backdrop-filter: blur(22px) saturate(140%);
@@ -577,6 +580,20 @@ html[data-theme="light"] .portal-icon { background: rgba(255, 255, 255, 0.65); }
 
 /* ---------- page headings ---------- */
 .page { padding: clamp(30px, 4.5vw, 56px) 0 72px; }
+.page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 16px -9px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+  transition: color 0.25s ease, background-color 0.25s ease;
+}
+.page-back:hover { color: var(--text); background: var(--panel-hover); }
+.page-back .icon { width: 15px; height: 15px; }
+
 .page-head {
   display: flex;
   align-items: flex-end;
