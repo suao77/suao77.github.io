@@ -26,32 +26,42 @@
     });
   });
 
-  /* header shadow + auto-hide on scroll down (reveal on scroll up / at top) */
+  /* header: hidden by default on desktop, revealed when the pointer moves to the top */
   var header = document.getElementById('siteHeader');
-  var lastScrollY = window.scrollY;
-  var ticking = false;
-  function updateHeader() {
-    ticking = false;
-    var y = window.scrollY;
-    if (!header) return;
-    header.classList.toggle('scrolled', y > 8);
-    if (y <= 72) {
-      header.classList.remove('header-hidden');
-    } else if (y > lastScrollY + 4) {
+  function updateHeaderShadow() {
+    if (header) header.classList.toggle('scrolled', window.scrollY > 8);
+  }
+  if (header) {
+    updateHeaderShadow();
+    window.addEventListener('scroll', updateHeaderShadow, { passive: true });
+    var canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (canHover) {
       header.classList.add('header-hidden');
-    } else if (y < lastScrollY - 4) {
+      var headerHideTimer = null;
+      var revealHeader = function () {
+        clearTimeout(headerHideTimer);
+        header.classList.remove('header-hidden');
+      };
+      var scheduleHeaderHide = function (delay) {
+        clearTimeout(headerHideTimer);
+        headerHideTimer = setTimeout(function () { header.classList.add('header-hidden'); }, delay);
+      };
+      document.addEventListener('mousemove', function (ev) {
+        var zone = (header.offsetHeight || 74) + 12;
+        if (ev.clientY <= zone) {
+          revealHeader();
+        } else if (!header.classList.contains('header-hidden')) {
+          scheduleHeaderHide(220);
+        }
+      }, { passive: true });
+      header.addEventListener('mouseenter', revealHeader);
+      header.addEventListener('mouseleave', function () { scheduleHeaderHide(220); });
+      header.addEventListener('focusin', revealHeader);
+      header.addEventListener('focusout', function () { scheduleHeaderHide(220); });
+    } else {
       header.classList.remove('header-hidden');
     }
-    lastScrollY = y;
   }
-  function onScroll() {
-    if (!ticking) {
-      ticking = true;
-      window.requestAnimationFrame(updateHeader);
-    }
-  }
-  updateHeader();
-  window.addEventListener('scroll', onScroll, { passive: true });
 
   /* back buttons: use history when coming from the same site, else fall back to href */
   document.querySelectorAll('[data-back]').forEach(function (el) {
