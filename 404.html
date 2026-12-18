@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 · 页面走丢了 · PROSXA</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="/assets/avatar.png">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <main class="notfound">
+    <div class="wrap">
+      <p class="code" aria-hidden="true">404</p>
+      <h1>这个页面好像走丢了</h1>
+      <p>链接可能写错了，或者它已经搬去别的地方。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/">回到首页</a>
+        <a class="btn btn-ghost" href="https://github.com/PROSXA" target="_blank" rel="noopener noreferrer">去 GitHub 看看 ↗</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
