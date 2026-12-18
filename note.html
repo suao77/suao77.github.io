@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>笔记 · suao77</title>
+  <meta name="description" content="suao77 的学习笔记阅读页。">
+  <meta name="theme-color" content="#090b11">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <script>try{if(localStorage.getItem('suao77-theme')==='light'){document.documentElement.dataset.theme='light';}}catch(e){}</script>
+</head>
+<body data-page="notes">
+<div class="bg" aria-hidden="true">
+  <div class="bg-glow bg-glow-a"></div>
+  <div class="bg-glow bg-glow-b"></div>
+  <div class="bg-glow bg-glow-c"></div>
+  <div class="bg-grid"></div>
+</div>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="suao77 首页">
+      <span class="brand-mark">s7</span>
+      <span class="brand-text">suao77</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="games.html" data-page="games">小游戏</a>
+      <a href="notes.html" data-page="notes">笔记</a>
+      <a href="resources.html" data-page="resources">资源</a>
+      <a href="about.html" data-page="about">关于我</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/suao77" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+        <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-github"></use></svg>
+      </a>
+      <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换主题">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<div class="reading-progress" id="readingProgress" aria-hidden="true"></div>
+<main class="page">
+  <div class="container">
+    <div class="reader-layout" id="readerLayout">
+      <article class="reader">
+        <a class="reader-back" id="readerBack" href="notes.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回笔记</a>
+        <h1 class="reader-title" id="noteTitle">笔记</h1>
+        <div class="reader-meta" id="noteMeta"></div>
+        <div class="reader-card"><div class="prose" id="noteContent"></div></div>
+        <nav class="reader-pager" id="notePager" aria-label="上一篇和下一篇"></nav>
+      </article>
+      <aside class="toc" id="noteToc" aria-label="文章目录">
+        <div class="toc-title">目录</div>
+        <div class="toc-list" id="noteTocList"></div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span>© <span id="year"></span> suao77</span>
+    <span class="footer-quote">stay curious · keep building</span>
+  </div>
+</footer>
+<nav class="mobile-dock" aria-label="移动端导航">
+  <a href="index.html" data-page="home"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-home"></use></svg><span>首页</span></a>
+  <a href="games.html" data-page="games"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-game"></use></svg><span>小游戏</span></a>
+  <a href="notes.html" data-page="notes"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg><span>笔记</span></a>
+  <a href="resources.html" data-page="resources"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-resource"></use></svg><span>资源</span></a>
+  <a href="about.html" data-page="about"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg><span>关于</span></a>
+</nav>
+  <script src="assets/vendor/marked.min.js"></script>
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="assets/script.js"></script>
+  <script src="assets/markdown.js"></script>
+  <script src="assets/data/notes.js"></script>
+  <script src="assets/note.js"></script>
+</body>
+</html>

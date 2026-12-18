@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>关于我 · suao77</title>
+  <meta name="description" content="关于 suao77 的一些介绍和联系方式。">
+  <meta name="theme-color" content="#090b11">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script>try{if(localStorage.getItem('suao77-theme')==='light'){document.documentElement.dataset.theme='light';}}catch(e){}</script>
+</head>
+<body data-page="about">
+<div class="bg" aria-hidden="true">
+  <div class="bg-glow bg-glow-a"></div>
+  <div class="bg-glow bg-glow-b"></div>
+  <div class="bg-glow bg-glow-c"></div>
+  <div class="bg-grid"></div>
+</div>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="suao77 首页">
+      <span class="brand-mark">s7</span>
+      <span class="brand-text">suao77</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="games.html" data-page="games">小游戏</a>
+      <a href="notes.html" data-page="notes">笔记</a>
+      <a href="resources.html" data-page="resources">资源</a>
+      <a href="about.html" data-page="about">关于我</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/suao77" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+        <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-github"></use></svg>
+      </a>
+      <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换主题">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="page">
+  <div class="container">
+    <div class="page-head" data-reveal>
+      <div>
+        <p class="eyebrow">About</p>
+        <h1 class="page-title">关于我</h1>
+        <p class="page-sub">一个还在慢慢填满的个人小站。</p>
+      </div>
+    </div>
+    <div class="about-banner" data-reveal>
+      <img src="assets/avatar.png" alt="绪山真寻头像" width="64" height="64">
+      <div class="about-banner-info">
+        <div class="about-banner-name">suao77</div>
+        <div class="about-banner-sub">笔记 · 小游戏 · 资源，都在这里</div>
+      </div>
+      <div class="about-actions">
+        <a class="btn" href="https://github.com/suao77" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-github"></use></svg>GitHub</a>
+        <a class="btn" href="https://space.bilibili.com/3537110743124557" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bilibili"></use></svg>B 站 · suao3</a>
+      </div>
+    </div>
+    <article class="reader-card about-card" data-reveal>
+      <div class="prose" id="aboutContent">
+        <p>加载中…</p>
+      </div>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span>© <span id="year"></span> suao77</span>
+    <span class="footer-quote">stay curious · keep building</span>
+  </div>
+</footer>
+<nav class="mobile-dock" aria-label="移动端导航">
+  <a href="index.html" data-page="home"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-home"></use></svg><span>首页</span></a>
+  <a href="games.html" data-page="games"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-game"></use></svg><span>小游戏</span></a>
+  <a href="notes.html" data-page="notes"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg><span>笔记</span></a>
+  <a href="resources.html" data-page="resources"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-resource"></use></svg><span>资源</span></a>
+  <a href="about.html" data-page="about"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg><span>关于</span></a>
+</nav>
+  <script src="assets/vendor/marked.min.js"></script>
+  <script src="assets/markdown.js"></script>
+  <script src="assets/script.js"></script>
+  <script src="assets/about.js"></script>
+</body>
+</html>

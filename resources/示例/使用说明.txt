@@ -1,0 +1,5 @@
+﻿这是 suao77.github.io 的资源示例文件。
+
+往站点的 resources 文件夹里放文件后，运行：
+  node suao77_build_content.mjs
+资源列表就会自动更新，网页上可以勾选多个文件批量打包成 ZIP 下载。

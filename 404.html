@@ -1,37 +1,46 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>404 · 页面走丢了 · suao77</title>
-  <meta name="robots" content="noindex">
-  <link rel="icon" type="image/png" href="/assets/avatar.png">
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem('theme');
-        if (t !== 'dark' && t !== 'light') {
-          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.setAttribute('data-theme', t);
-      } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'light');
-      }
-    })();
-  </script>
+  <title>404 · suao77</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/style.css">
+  <script>try{if(localStorage.getItem('suao77-theme')==='light'){document.documentElement.dataset.theme='light';}}catch(e){}</script>
 </head>
-<body>
-  <main class="notfound">
-    <div class="wrap">
-      <p class="code" aria-hidden="true">404</p>
-      <h1>这个页面好像走丢了</h1>
-      <p>链接可能写错了，或者它已经搬去别的地方。</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="/">回到首页</a>
-        <a class="btn btn-ghost" href="https://github.com/suao77" target="_blank" rel="noopener noreferrer">去 GitHub 看看 ↗</a>
-      </div>
+<body data-page="">
+<div class="bg" aria-hidden="true"><div class="bg-glow bg-glow-a"></div><div class="bg-glow bg-glow-b"></div><div class="bg-glow bg-glow-c"></div><div class="bg-grid"></div></div>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a class="brand" href="/index.html" aria-label="suao77 首页">
+      <span class="brand-mark">s7</span>
+      <span class="brand-text">suao77</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="/games.html" data-page="games">小游戏</a>
+      <a href="/notes.html" data-page="notes">笔记</a>
+      <a href="/resources.html" data-page="resources">资源</a>
+      <a href="/about.html" data-page="about">关于我</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/suao77" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+        <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-github"></use></svg>
+      </a>
+      <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换主题">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="/assets/icons.svg#i-sun"></use></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="/assets/icons.svg#i-moon"></use></svg>
+      </button>
     </div>
-  </main>
+  </div>
+</header>
+<main class="notfound">
+  <p class="notfound-code">404</p>
+  <h2>这一页走丢了</h2>
+  <p>地址可能写错了，或者这个页面已经搬走。</p>
+  <a class="btn btn-primary" href="/index.html"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-arrow-left"></use></svg>回到首页</a>
+</main>
+<footer class="site-footer"><div class="container footer-inner"><span>© <span id="year"></span> suao77</span></div></footer>
+<script src="/assets/script.js"></script>
 </body>
 </html>

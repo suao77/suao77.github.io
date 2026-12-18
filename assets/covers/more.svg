@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="更多游戏筹备中">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111624"/><stop offset="1" stop-color="#0a0d15"/>
+    </linearGradient>
+    <pattern id="dots" width="34" height="34" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.6" fill="#8fa9ff" opacity=".28"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect width="800" height="500" fill="url(#dots)"/>
+  <circle cx="400" cy="250" r="96" fill="none" stroke="#8fa9ff" stroke-opacity=".45" stroke-width="2" stroke-dasharray="6 10"/>
+  <circle cx="400" cy="250" r="66" fill="none" stroke="#f3a8be" stroke-opacity=".35" stroke-width="1.5"/>
+  <path d="M400 208v84M358 250h84" stroke="#a9b8ff" stroke-width="4" stroke-linecap="round"/>
+  <text x="400" y="404" text-anchor="middle" font-family="Consolas, monospace" font-size="14" letter-spacing="6" fill="#93a0bd" opacity=".8">MORE GAMES — COMING SOON</text>
+</svg>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>笔记 · suao77</title>
+  <meta name="description" content="suao77 的学习笔记，按文件夹整理，支持公式渲染与全文搜索。">
+  <meta name="theme-color" content="#090b11">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script>try{if(localStorage.getItem('suao77-theme')==='light'){document.documentElement.dataset.theme='light';}}catch(e){}</script>
+</head>
+<body data-page="notes">
+<div class="bg" aria-hidden="true">
+  <div class="bg-glow bg-glow-a"></div>
+  <div class="bg-glow bg-glow-b"></div>
+  <div class="bg-glow bg-glow-c"></div>
+  <div class="bg-grid"></div>
+</div>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="suao77 首页">
+      <span class="brand-mark">s7</span>
+      <span class="brand-text">suao77</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="games.html" data-page="games">小游戏</a>
+      <a href="notes.html" data-page="notes">笔记</a>
+      <a href="resources.html" data-page="resources">资源</a>
+      <a href="about.html" data-page="about">关于我</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/suao77" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+        <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-github"></use></svg>
+      </a>
+      <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换主题">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="page">
+  <div class="container">
+    <div class="page-head" data-reveal>
+      <div>
+        <p class="eyebrow">Notes</p>
+        <h1 class="page-title">笔记</h1>
+        <p class="page-sub">学习笔记，按文件夹整理。点开文件夹浏览，点开文件进入阅读。</p>
+      </div>
+      <div class="page-stats">
+        <span class="stat-chip"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg><strong id="noteCount">0</strong> 篇笔记</span>
+        <span class="stat-chip"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg><strong id="folderCount">0</strong> 个文件夹</span>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="search-box">
+        <svg class="icon search-icon" aria-hidden="true"><use href="assets/icons.svg#i-search"></use></svg>
+        <input id="noteSearch" type="search" placeholder="搜索笔记标题、内容…" autocomplete="off" aria-label="搜索笔记">
+        <button class="search-clear" id="noteSearchClear" type="button" aria-label="清空搜索" hidden>
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg>
+        </button>
+      </div>
+      <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-expanded="false">
+        <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-menu"></use></svg>目录
+      </button>
+    </div>
+    <div class="notes-layout">
+      <aside class="notes-sidebar" id="notesSidebar" aria-label="笔记目录">
+        <p class="sidebar-title"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>目录</p>
+        <nav id="notesTree"></nav>
+      </aside>
+      <section class="notes-main" id="notesMain" aria-live="polite"></section>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span>© <span id="year"></span> suao77</span>
+    <span class="footer-quote">stay curious · keep building</span>
+  </div>
+</footer>
+<nav class="mobile-dock" aria-label="移动端导航">
+  <a href="index.html" data-page="home"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-home"></use></svg><span>首页</span></a>
+  <a href="games.html" data-page="games"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-game"></use></svg><span>小游戏</span></a>
+  <a href="notes.html" data-page="notes"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg><span>笔记</span></a>
+  <a href="resources.html" data-page="resources"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-resource"></use></svg><span>资源</span></a>
+  <a href="about.html" data-page="about"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg><span>关于</span></a>
+</nav>
+  <script src="assets/script.js"></script>
+  <script src="assets/data/notes.js"></script>
+  <script src="assets/notes.js"></script>
+</body>
+</html>

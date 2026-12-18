@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Drunken Goddess Reflux 封面">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1436"/><stop offset=".55" stop-color="#341a45"/><stop offset="1" stop-color="#130b20"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="42%" cy="36%" r="65%">
+      <stop offset="0" stop-color="#fff4d6"/><stop offset=".55" stop-color="#f6dca8"/><stop offset="1" stop-color="#d7a76b"/>
+    </radialGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6f4ff"/><stop offset=".55" stop-color="#c9c1e6"/><stop offset="1" stop-color="#756b9c"/>
+    </linearGradient>
+    <linearGradient id="sake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7d9a3"/><stop offset="1" stop-color="#b9793b"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="800" height="500" fill="url(#night)"/>
+  <circle cx="600" cy="130" r="88" fill="url(#moon)"/>
+  <circle cx="600" cy="130" r="150" fill="#f7d9a3" opacity=".18" filter="url(#glow)"/>
+  <!-- stars -->
+  <g fill="#f6e8c8" opacity=".8">
+    <circle cx="90" cy="70" r="2"/><circle cx="160" cy="120" r="1.4"/><circle cx="260" cy="52" r="1.8"/><circle cx="340" cy="110" r="1.2"/>
+    <circle cx="460" cy="60" r="2"/><circle cx="710" cy="70" r="1.5"/><circle cx="740" cy="200" r="1.8"/><circle cx="420" cy="180" r="1.3"/>
+  </g>
+  <!-- hills -->
+  <path d="M0 350 Q180 280 360 340 T800 320 V500 H0Z" fill="#0c0717" opacity=".85"/>
+  <path d="M0 400 Q220 350 460 400 T800 380 V500 H0Z" fill="#070410"/>
+  <!-- torii silhouette -->
+  <g fill="#1b0f2c" stroke="#f3a8be" stroke-width="2" stroke-opacity=".35">
+    <rect x="94" y="196" width="16" height="230" rx="4"/><rect x="226" y="196" width="16" height="230" rx="4"/>
+    <path d="M56 188h224v18H56z"/><path d="M76 226h184v12H76z"/>
+  </g>
+  <!-- floating petal bubbles -->
+  <g fill="#f3a8be" opacity=".7">
+    <ellipse cx="330" cy="240" rx="9" ry="5" transform="rotate(30 330 240)"/>
+    <ellipse cx="690" cy="310" rx="8" ry="4" transform="rotate(-24 690 310)"/>
+    <ellipse cx="470" cy="100" rx="7" ry="4" transform="rotate(18 470 100)"/>
+  </g>
+  <!-- cup saucer -->
+  <ellipse cx="545" cy="406" rx="170" ry="42" fill="#0a0614"/>
+  <ellipse cx="545" cy="398" rx="150" ry="34" fill="#22163a" stroke="#c9a3ff" stroke-width="2" stroke-opacity=".55"/>
+  <!-- sake cup -->
+  <g filter="url(#glow)" opacity=".5"><ellipse cx="545" cy="330" rx="115" ry="70" fill="#f3a8be"/></g>
+  <path d="M445 265 Q455 375 545 392 Q635 375 645 265 Z" fill="url(#cup)" stroke="#f5edff" stroke-width="2"/>
+  <path d="M446 268 Q460 287 545 292 Q630 287 644 268 Q640 255 545 250 Q450 255 446 268Z" fill="#fdfbff"/>
+  <ellipse cx="545" cy="268" rx="94" ry="21" fill="#241437"/>
+  <ellipse cx="545" cy="272" rx="82" ry="15" fill="url(#sake)" opacity=".9"/>
+  <ellipse cx="520" cy="269" rx="28" ry="4" fill="#fff" opacity=".45"/>
+  <!-- steam -->
+  <g fill="none" stroke="#f3d9ff" stroke-width="5" stroke-linecap="round" opacity=".45" filter="url(#soft)">
+    <path d="M480 236c-16-24 14-38 2-64"/><path d="M540 224c-18-26 16-42 2-70"/><path d="M602 236c-14-24 14-36 2-58"/>
+  </g>
+  <!-- emblem -->
+  <circle cx="545" cy="336" r="24" fill="none" stroke="#6b4a9a" stroke-width="2" opacity=".8"/>
+  <text x="545" y="342" text-anchor="middle" font-family="serif" font-size="20" fill="#4d3377">醉</text>
+  <text x="54" y="62" font-family="Consolas, monospace" font-size="15" letter-spacing="5" fill="#e9c9f2" opacity=".75">DRUNKEN GODDESS / REFLUX</text>
+  <text x="54" y="464" font-family="Consolas, monospace" font-size="13" letter-spacing="3" fill="#caa7dd" opacity=".65">ONE MORE CUP, ONE MORE ROUND.</text>
+</svg>
