@@ -60,9 +60,9 @@
     return;
   }
 
-  var API = 'https://api.github.com/users/PROSXA/repos?per_page=100&sort=updated';
-  var REPOS_URL = 'https://github.com/PROSXA?tab=repositories';
-  var CACHE_KEY = 'prosxa-repos-v1';
+  var API = 'https://api.github.com/users/suao77/repos?per_page=100&sort=updated';
+  var REPOS_URL = 'https://github.com/suao77?tab=repositories';
+  var CACHE_KEY = 'suao77-repos-v1';
   var CACHE_TTL = 10 * 60 * 1000;
   var COLORS = {
     JavaScript: '#f1e05a', TypeScript: '#3178c6', Python: '#3572a5', HTML: '#e34c26',
@@ -131,7 +131,7 @@
 
     list.forEach(function (repo) {
       var card = el('a', 'panel repo-card');
-      card.href = repo.html_url || ('https://github.com/PROSXA/' + encodeURIComponent(repo.name));
+      card.href = repo.html_url || ('https://github.com/suao77/' + encodeURIComponent(repo.name));
       card.target = '_blank';
       card.rel = 'noopener noreferrer';
 
