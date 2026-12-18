@@ -9,6 +9,7 @@
   var pagerEl = document.getElementById('notePager');
   var layout = document.getElementById('readerLayout');
   var progressEl = document.getElementById('readingProgress');
+  var toTop = document.getElementById('toTop');
   if (!data || !contentEl) return;
 
   var files = data.files || {};
@@ -101,6 +102,7 @@
     var doc = document.documentElement;
     var max = Math.max(1, doc.scrollHeight - window.innerHeight);
     var ratio = Math.min(1, Math.max(0, y / max));
+    if (toTop) toTop.classList.toggle('show', y > 360);
     if (progressEl) {
       progressEl.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
       progressEl.classList.toggle('is-active', y > 90);
@@ -118,6 +120,11 @@
   }
   function onScroll() {
     if (!ticking) { ticking = true; requestAnimationFrame(updateOnScroll); }
+  }
+  if (toTop) {
+    toTop.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);

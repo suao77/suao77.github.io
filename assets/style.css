@@ -1990,3 +1990,29 @@ body[data-page="home"] .hero-layout { min-height: 0; }
   body[data-page="home"] .avatar-shell { width: 132px; margin-bottom: 12px; }
   body[data-page="home"] .portal-card { min-height: 74px; }
 }
+.to-top {
+  position: fixed;
+  right: clamp(16px, 2.4vw, 30px);
+  bottom: clamp(18px, 3vh, 30px);
+  z-index: 65;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel-solid);
+  color: var(--text-soft);
+  box-shadow: var(--card-shadow);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px) scale(0.94);
+  transition: opacity 0.3s ease, transform 0.35s var(--ease-out), visibility 0.3s ease, border-color 0.25s ease, color 0.25s ease;
+}
+.to-top.show { opacity: 1; visibility: visible; transform: none; }
+.to-top:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.to-top .icon { width: 19px; height: 19px; }
+@media (max-width: 760px) {
+  .to-top { bottom: calc(86px + env(safe-area-inset-bottom)); right: 16px; }
+}

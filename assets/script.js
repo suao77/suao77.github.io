@@ -22,19 +22,6 @@
     else if (lightMedia.addListener) lightMedia.addListener(applySystemTheme);
   }
 
-  /* back buttons: use history when coming from the same site, else fall back to href */
-  document.querySelectorAll('[data-back]').forEach(function (el) {
-    el.addEventListener('click', function (ev) {
-      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
-      var sameSite = false;
-      try { sameSite = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
-      if (sameSite && window.history.length > 1) {
-        ev.preventDefault();
-        window.history.back();
-      }
-    });
-  });
-
   /* active navigation */
   var page = document.body.dataset.page;
   if (page) {
