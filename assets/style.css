@@ -37,7 +37,7 @@
   --cell-open: rgba(255, 255, 255, 0.055);
   --toast-bg: #1a2030;
   --header-bg: rgba(9, 11, 17, 0.72);
-  --header-h: 74px;
+  --header-h: 0px;
   --container: 1180px;
   --gutter: clamp(20px, 4vw, 44px);
   --font-sans: "Inter", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -1835,7 +1835,6 @@ html[data-theme="light"] .ms-cell.n8 { color: #6c7284; }
 }
 
 @media (max-width: 760px) {
-  :root { --header-h: 64px; }
   body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
     .page { padding-top: 30px; }
   .page-head { margin-bottom: 26px; align-items: flex-start; }

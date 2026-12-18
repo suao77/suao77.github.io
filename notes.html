@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
   <link rel="stylesheet" href="assets/style.css">
-  <script>try{if(localStorage.getItem('suao77-theme')==='light'){document.documentElement.dataset.theme='light';}}catch(e){}</script>
+  <script>(function(){var t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body data-page="notes">
 <div class="bg" aria-hidden="true">
@@ -19,26 +19,6 @@
   <div class="bg-grid"></div>
 </div>
 
-<header class="site-header" id="siteHeader">
-  <div class="container header-inner">
-    <nav class="site-nav" aria-label="主导航">
-      <a href="index.html" data-page="home">主页</a>
-      <a href="games.html" data-page="games">小游戏</a>
-      <a href="notes.html" data-page="notes">笔记</a>
-      <a href="resources.html" data-page="resources">资源</a>
-      <a href="about.html" data-page="about">关于我</a>
-    </nav>
-    <div class="header-actions">
-      <a class="icon-btn" href="https://github.com/suao77" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
-        <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-github"></use></svg>
-      </a>
-      <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换主题">
-        <svg class="icon icon-sun" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg>
-        <svg class="icon icon-moon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg>
-      </button>
-    </div>
-  </div>
-</header>
 <main class="page">
   <div class="container">
     <a class="page-back" href="index.html" data-back data-fallback="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回</a>

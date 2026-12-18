@@ -86,7 +86,7 @@ python -m http.server 8000
 
 ## 说明
 
-- 主题默认黑暗，选择会记录在 `localStorage` 的 `suao77-theme` 里。
+- 主题跟随系统亮 / 暗色设置（`prefers-color-scheme`），不需要手动切换。
 - 全站字体使用系统字体栈，不加载外链字体；marked、KaTeX 与其字体均放在 `assets/vendor/`。
 - 尊重 `prefers-reduced-motion`。
 - 两个候选游戏的原始素材版权归原作者，网页复刻只重写玩法并使用自制/重绘资源。

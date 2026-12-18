@@ -4,63 +4,22 @@
   var root = document.documentElement;
   root.classList.add('js');
 
-  /* theme */
-  function applyTheme(theme, persist) {
+  /* theme: follow the system color scheme (no manual toggle) */
+  var lightMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  function applyTheme(theme) {
     theme = theme === 'light' ? 'light' : 'dark';
     root.dataset.theme = theme;
-    if (persist) {
-      try { localStorage.setItem('suao77-theme', theme); } catch (e) {}
-    }
     document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
       m.setAttribute('content', theme === 'light' ? '#f5f2eb' : '#090b11');
     });
-    document.querySelectorAll('.theme-toggle').forEach(function (b) {
-      b.setAttribute('aria-label', theme === 'light' ? '切换到深色主题' : '切换到浅色主题');
-      b.setAttribute('title', theme === 'light' ? '切换到深色主题' : '切换到浅色主题');
-    });
   }
-  applyTheme(root.dataset.theme === 'light' ? 'light' : 'dark', false);
-  document.querySelectorAll('.theme-toggle').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      applyTheme(root.dataset.theme === 'light' ? 'dark' : 'light', true);
-    });
-  });
-
-  /* header: hidden by default on desktop, revealed when the pointer moves to the top */
-  var header = document.getElementById('siteHeader');
-  function updateHeaderShadow() {
-    if (header) header.classList.toggle('scrolled', window.scrollY > 8);
+  function applySystemTheme() {
+    applyTheme(lightMedia && lightMedia.matches ? 'light' : 'dark');
   }
-  if (header) {
-    updateHeaderShadow();
-    window.addEventListener('scroll', updateHeaderShadow, { passive: true });
-    var canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    if (canHover) {
-      header.classList.add('header-hidden');
-      var headerHideTimer = null;
-      var revealHeader = function () {
-        clearTimeout(headerHideTimer);
-        header.classList.remove('header-hidden');
-      };
-      var scheduleHeaderHide = function (delay) {
-        clearTimeout(headerHideTimer);
-        headerHideTimer = setTimeout(function () { header.classList.add('header-hidden'); }, delay);
-      };
-      document.addEventListener('mousemove', function (ev) {
-        var zone = (header.offsetHeight || 74) + 12;
-        if (ev.clientY <= zone) {
-          revealHeader();
-        } else if (!header.classList.contains('header-hidden')) {
-          scheduleHeaderHide(220);
-        }
-      }, { passive: true });
-      header.addEventListener('mouseenter', revealHeader);
-      header.addEventListener('mouseleave', function () { scheduleHeaderHide(220); });
-      header.addEventListener('focusin', revealHeader);
-      header.addEventListener('focusout', function () { scheduleHeaderHide(220); });
-    } else {
-      header.classList.remove('header-hidden');
-    }
+  applySystemTheme();
+  if (lightMedia) {
+    if (lightMedia.addEventListener) lightMedia.addEventListener('change', applySystemTheme);
+    else if (lightMedia.addListener) lightMedia.addListener(applySystemTheme);
   }
 
   /* back buttons: use history when coming from the same site, else fall back to href */
