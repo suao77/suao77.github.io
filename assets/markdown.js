@@ -90,11 +90,60 @@
     });
   }
 
+  /* Marked/CommonMark mis-reads **bold** when the closing ** is preceded by
+     punctuation (e.g. ！) and followed directly by a CJK character. Inserting
+     an invisible <wbr> fixes the flanking rules without adding visible space. */
+  var PUNCT_RE = null;
+  try { PUNCT_RE = new RegExp('[\\p{P}\\p{S}]', 'u'); } catch (e) {}
+  function isPunctChar(ch) {
+    if (!ch) return false;
+    if (PUNCT_RE) return PUNCT_RE.test(ch);
+    return /[!-\/:-@\[-`{-~，。！？：；、（）「」『』《》【】…—·]/.test(ch);
+  }
+  function isSpaceChar(ch) {
+    return !ch || /\s/.test(ch);
+  }
+  function fixEmphasisChunk(chunk) {
+    if (chunk.indexOf('**') === -1) return chunk;
+    var out = '';
+    var i = 0;
+    while (i < chunk.length) {
+      if (chunk.charAt(i) === '*' && chunk.charAt(i + 1) === '*') {
+        var prev = i > 0 ? chunk.charAt(i - 1) : '';
+        var next = i + 2 < chunk.length ? chunk.charAt(i + 2) : '';
+        var addBefore = isPunctChar(next) && !isSpaceChar(prev) && !isPunctChar(prev);
+        var addAfter = isPunctChar(prev) && !isSpaceChar(next) && !isPunctChar(next);
+        if (addBefore) out += '<wbr>';
+        out += '**';
+        if (addAfter) out += '<wbr>';
+        i += 2;
+      } else {
+        out += chunk.charAt(i);
+        i++;
+      }
+    }
+    return out;
+  }
+  function fixCjkEmphasis(text) {
+    if (text.indexOf('**') === -1) return text;
+    var protectRe = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`|\$\$[\s\S]+?\$\$|\$(?![\s$])(?:\\.|[^$\\\n])+?\$)/g;
+    var out = '';
+    var last = 0;
+    var m;
+    while ((m = protectRe.exec(text))) {
+      out += fixEmphasisChunk(text.slice(last, m.index));
+      out += m[0];
+      last = m.index + m[0].length;
+    }
+    out += fixEmphasisChunk(text.slice(last));
+    return out;
+  }
+
   function render(md) {
     setupMarked();
     var text = String(md == null ? '' : md).replace(/\r\n?/g, '\n');
     if (window.marked && typeof window.marked.parse === 'function') {
-      return window.marked.parse(text);
+      return window.marked.parse(fixCjkEmphasis(text));
     }
     return '<pre>' + escapeHtml(text) + '</pre>';
   }
