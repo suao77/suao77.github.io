@@ -232,20 +232,6 @@ html[data-theme="light"] .bg::after { opacity: 0.07; }
   letter-spacing: -0.01em;
   font-size: 16px;
 }
-.brand-mark {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  background: linear-gradient(135deg, #93adff 0%, #b9a7ff 50%, #f2a6b9 100%);
-  color: #0a0f1e;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  box-shadow: 0 8px 22px -8px rgba(147, 173, 255, 0.55);
-}
 .brand-text { color: var(--text); }
 
 .site-nav {
@@ -1841,8 +1827,7 @@ html[data-theme="light"] .ms-cell.n8 { color: #6c7284; }
 @media (max-width: 760px) {
   :root { --header-h: 64px; }
   body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
-  .brand-mark { width: 31px; height: 31px; border-radius: 10px; }
-  .page { padding-top: 30px; }
+    .page { padding-top: 30px; }
   .page-head { margin-bottom: 26px; align-items: flex-start; }
   .page-title { font-size: clamp(32px, 9vw, 44px); }
   .portal-grid { gap: 12px; }
