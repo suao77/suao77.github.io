@@ -10,8 +10,7 @@ suao77 的个人主页：纯静态 HTML / CSS / JS，无框架、无构建步骤
 ├── notes.html            笔记（文件夹式目录 + 全文搜索）
 ├── note.html             笔记阅读页（Markdown + KaTeX + 目录）
 ├── resources.html        资源（文件夹式目录 + 勾选后批量打包 ZIP 下载）
-├── games.html            小游戏（扫雷 + 两个复刻计划卡片）
-├── minesweeper.html      扫雷（初级 9×9、中级 16×16、高级 30×16）
+├── games.html            小游戏（两个复刻计划卡片 + 筹备中）
 ├── about.html            关于我（渲染 about.md）
 ├── 404.html
 ├── about.md              关于我正文
@@ -25,7 +24,6 @@ suao77 的个人主页：纯静态 HTML / CSS / JS，无框架、无构建步骤
 │   ├── resources.js      资源目录 + 自写 STORE ZIP 打包下载
 │   ├── admin.js          内嵌式管理员功能（登录、笔记/资源编辑、上传、改密）
 │   ├── admin-config.js   管理员密码加密保存的仓库写入凭据
-│   ├── minesweeper.js    扫雷逻辑
 │   ├── about.js          加载 about.md
 │   ├── data/             内容数据（由构建脚本生成，不要手改）
 │   ├── notes-assets/     笔记引用的图片（由构建脚本复制）
@@ -79,7 +77,6 @@ node suao77_build_content.mjs --notes "D:\Documents\.md\学习笔记"
 
 ### 小游戏
 
-- 扫雷在 `minesweeper.html` + `assets/minesweeper.js`，支持鼠标、触屏长按、插旗模式、首击安全、计时和本地最佳记录。
 - `games.html` 上 Buckshot Roulette 与 Drunken Goddess Reflux 目前是「复刻计划」占位卡片，点开有方案说明；之后接入网页版时替换为真实链接即可。
 
 ## 本地预览
