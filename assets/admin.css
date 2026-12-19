@@ -10,12 +10,20 @@ body[data-page="admin"] {
 }
 
 .admin-auth {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 40px 20px;
+}
+.admin-auth-back {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  margin: 0;
+  z-index: 2;
 }
 
 .auth-card {
@@ -33,31 +41,8 @@ body[data-page="admin"] {
 .auth-brand {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 16px;
 }
-.auth-home {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  padding: 7px 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text-soft);
-  font-size: 12.5px;
-  font-weight: 550;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-}
-.auth-home:hover {
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  background: var(--panel-hover);
-  color: var(--text);
-}
-.auth-home .icon { width: 14px; height: 14px; }
 .auth-brand img {
   width: 64px;
   height: 64px;
@@ -914,6 +899,7 @@ html[data-theme="light"] .btn.danger { color: #b4232b; }
   .md-editor, .md-preview { min-height: 340px; }
 }
 @media (max-width: 620px) {
+  .admin-auth-back { top: 14px; left: 14px; }
   .auth-card { padding: 26px 20px 20px; border-radius: 20px; }
   .auth-brand h1 { font-size: 22px; }
   .admin-topbar { flex-direction: column; align-items: flex-start; }
