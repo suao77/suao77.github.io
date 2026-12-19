@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — instant navigation on slow networks */
 'use strict';
 
-const VERSION = 'suao77-v4';
+const VERSION = 'suao77-v5';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 const SCOPE = self.registration.scope;
@@ -11,7 +11,7 @@ const PAGES = [
 ];
 const CORE_ASSETS = [
   'assets/style.css?v=8',
-  'assets/script.js?v=3',
+  'assets/script.js?v=4',
   'assets/admin-config.js',
   'assets/admin.js?v=3',
   'assets/icons.svg',
@@ -29,7 +29,6 @@ const CORE_ASSETS = [
   'about.md'
 ];
 const PREFETCH_ASSETS = [
-  'assets/vendor/katex/katex.min.js',
   'assets/vendor/katex/katex.min.css',
   'assets/covers/minesweeper.svg',
   'assets/covers/buckshot.svg',

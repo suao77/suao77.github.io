@@ -148,4 +148,19 @@
       }).catch(function () {});
     });
   }
+
+  /* instant cross-page navigation (Chromium): prerender the main counterpart, prefetch other main pages */
+  try {
+    var rules = { prerender: [], prefetch: [] };
+    if (page === 'home') rules.prerender.push({ urls: ['notes.html'], eagerness: 'immediate' });
+    else if (page === 'notes') rules.prerender.push({ urls: ['index.html'], eagerness: 'immediate' });
+    rules.prefetch.push({
+      urls: ['index.html', 'notes.html', 'resources.html', 'about.html', 'games.html'],
+      eagerness: 'immediate'
+    });
+    var sr = document.createElement('script');
+    sr.type = 'speculationrules';
+    sr.textContent = JSON.stringify(rules);
+    document.head.appendChild(sr);
+  } catch (e) {}
 })();
