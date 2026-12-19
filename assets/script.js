@@ -55,13 +55,16 @@
   var avatarEl = document.querySelector('.avatar-shell .avatar');
   if (avatarEl) {
     var openAdmin = function () {
-      if (window.SiteAdmin) {
+      var show = function () {
+        if (!window.SiteAdmin) return;
         if (window.SiteAdmin.isActive()) {
           try { window.SiteUI.toast('已经是管理员登录状态'); } catch (e) {}
         } else {
           window.SiteAdmin.showLogin();
         }
-      }
+      };
+      if (window.SiteAdmin) show();
+      else loadAdmin(show);
     };
     avatarEl.addEventListener('dblclick', function (e) {
       e.preventDefault();
@@ -127,40 +130,39 @@
   };
   window.SiteUI = UI;
 
-  /* service worker: precache pages/assets so navigation is instant on slow networks */
+  /* lazy-load admin scripts only when an admin session exists or the hidden entry is used */
+  var adminScriptPromise = null;
+  function hasAdminToken() {
+    try {
+      return !!(sessionStorage.getItem('suao77-admin-token') || localStorage.getItem('suao77-admin-token-remember'));
+    } catch (e) { return false; }
+  }
+  function loadAdmin(callback) {
+    if (window.SiteAdmin) { if (callback) callback(); return; }
+    if (!adminScriptPromise) {
+      adminScriptPromise = new Promise(function (resolve) {
+        var s1 = document.createElement('script');
+        s1.src = 'assets/admin-config.js';
+        s1.onload = function () {
+          var s2 = document.createElement('script');
+          s2.src = 'assets/admin.js?v=3';
+          s2.onload = function () { resolve(); };
+          s2.onerror = function () { resolve(); };
+          document.body.appendChild(s2);
+        };
+        s1.onerror = function () { resolve(); };
+        document.body.appendChild(s1);
+      });
+    }
+    adminScriptPromise.then(function () { if (callback) callback(); });
+  }
+  window.SiteAdminLoader = loadAdmin;
+  if (hasAdminToken() && ['home', 'notes', 'note', 'resources', 'about'].indexOf(page) >= 0) loadAdmin();
+
+  /* service worker: cache only pages/assets actually visited (low traffic) */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function (reg) {
-        function prefetch(sw) {
-          if (sw) {
-            try { sw.postMessage({ type: 'prefetch' }); } catch (e) {}
-          }
-        }
-        if (reg.active) prefetch(reg.active);
-        navigator.serviceWorker.ready.then(function (r) { prefetch(r.active); });
-        reg.addEventListener('updatefound', function () {
-          var nw = reg.installing;
-          if (!nw) return;
-          nw.addEventListener('statechange', function () {
-            if (nw.state === 'activated') prefetch(nw);
-          });
-        });
-      }).catch(function () {});
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {});
     });
   }
-
-  /* instant cross-page navigation (Chromium): prerender the main counterpart, prefetch other main pages */
-  try {
-    var rules = { prerender: [], prefetch: [] };
-    if (page === 'home') rules.prerender.push({ urls: ['notes.html'], eagerness: 'immediate' });
-    else if (page === 'notes') rules.prerender.push({ urls: ['index.html'], eagerness: 'immediate' });
-    rules.prefetch.push({
-      urls: ['index.html', 'notes.html', 'resources.html', 'about.html', 'games.html'],
-      eagerness: 'immediate'
-    });
-    var sr = document.createElement('script');
-    sr.type = 'speculationrules';
-    sr.textContent = JSON.stringify(rules);
-    document.head.appendChild(sr);
-  } catch (e) {}
 })();
