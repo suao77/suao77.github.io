@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="assets/favicon.png">
   <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
   <link rel="stylesheet" href="assets/style.css">
-  <link rel="stylesheet" href="assets/admin.css?v=3">
+  <link rel="stylesheet" href="assets/admin.css?v=4">
   <script>(function(){var t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body data-page="admin">
@@ -34,8 +34,6 @@
         <h1>管理后台</h1>
       </div>
     </div>
-    <p class="auth-desc">输入管理员密码进入后台。登录后可以添加、修改、删除笔记，上传或删除资源，以及修改「关于我」，保存后会自动发布到线上。</p>
-
     <form id="authForm" novalidate>
       <label class="auth-label" for="passwordInput">管理员密码</label>
       <div class="auth-input-wrap">
@@ -49,8 +47,6 @@
       <p class="auth-error" id="authError" role="alert" hidden></p>
       <button class="btn btn-primary auth-submit" id="authSubmit" type="submit">登录</button>
     </form>
-
-    <p class="auth-tip">密码只用于验证管理员身份；登录状态会保存在当前浏览器，点左侧「退出登录」可以清除。</p>
   </div>
 </div>
 
@@ -102,7 +98,6 @@
       <div>
         <p class="eyebrow" id="tabEyebrow">Overview</p>
         <h1 id="tabTitle">概览</h1>
-        <p class="admin-sub" id="tabSubtitle">站点内容一目了然，快速进入编辑。</p>
       </div>
       <div class="admin-top-actions">
         <span class="admin-user" id="adminUser">@suao77</span>
@@ -152,7 +147,6 @@
           <div class="card-head">
             <div>
               <h2>最近提交</h2>
-              <p>GitHub 仓库 main 分支最近 5 次提交</p>
             </div>
             <button class="btn btn-ghost btn-sm" id="refreshCommitsBtn" type="button">
               <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-refresh"></use></svg>刷新
@@ -167,30 +161,28 @@
           <div class="card-head">
             <div>
               <h2>快捷操作</h2>
-              <p>直接跳到要编辑的内容</p>
             </div>
           </div>
           <div class="quick-grid">
             <button class="quick-btn" type="button" data-goto="notes">
               <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>
-              <span><strong>编辑笔记</strong><small>新建、修改或删除学习笔记</small></span>
+              <span><strong>笔记</strong></span>
               <svg class="icon quick-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>
             </button>
             <button class="quick-btn" type="button" data-goto="resources">
               <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-resource"></use></svg>
-              <span><strong>管理资源</strong><small>上传文件、删除资源</small></span>
+              <span><strong>资源</strong></span>
               <svg class="icon quick-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>
             </button>
             <button class="quick-btn" type="button" data-goto="about">
               <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>
-              <span><strong>编辑关于我</strong><small>修改 about.md 的内容</small></span>
+              <span><strong>关于我</strong></span>
               <svg class="icon quick-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>
             </button>
           </div>
           <div class="repo-box">
             <div><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-github"></use></svg><span>仓库</span><a href="https://github.com/suao77/suao77.github.io" target="_blank" rel="noopener noreferrer">suao77/suao77.github.io</a></div>
             <div><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-external"></use></svg><span>线上站点</span><a href="https://suao77.github.io/" target="_blank" rel="noopener noreferrer">suao77.github.io</a></div>
-            <p class="repo-note">保存后会立刻出现在 GitHub 仓库；GitHub Pages 通常会在 1～2 分钟内自动部署完成。</p>
           </div>
         </div>
       </div>
@@ -225,11 +217,11 @@
           <div class="path-row">
             <label class="field">
               <span>文件夹</span>
-              <input id="noteDirInput" type="text" placeholder="例如：数学（可留空）" autocomplete="off" spellcheck="false">
+              <input id="noteDirInput" type="text" placeholder="可留空" autocomplete="off" spellcheck="false">
             </label>
             <label class="field">
               <span>文件名</span>
-              <input id="noteFileInput" type="text" placeholder="例如：求导法则.md" autocomplete="off" spellcheck="false">
+              <input id="noteFileInput" type="text" placeholder="例如：函数.md" autocomplete="off" spellcheck="false">
             </label>
           </div>
 
@@ -243,7 +235,6 @@
 
           <textarea id="noteContent" class="md-editor" placeholder="在这里写 Markdown…" spellcheck="false"></textarea>
           <div id="notePreview" class="prose md-preview" hidden></div>
-          <p class="editor-hint">支持 Markdown、$公式$ 与 $$块级公式$$。保存会直接提交到 GitHub，约 1 分钟后线上生效；笔记内引用的图片仍放在仓库 assets/notes-assets/ 里。</p>
         </div>
       </div>
     </section>
@@ -254,13 +245,12 @@
         <div class="card-head">
           <div>
             <h2>上传资源</h2>
-            <p>文件会保存到仓库的 <code>resources/</code> 目录，并自动更新资源目录数据。</p>
           </div>
         </div>
         <div class="upload-row">
           <label class="field">
-            <span>目标文件夹</span>
-            <input id="resFolderInput" type="text" placeholder="留空表示根目录，例如：音乐" autocomplete="off" spellcheck="false">
+            <span>文件夹</span>
+            <input id="resFolderInput" type="text" placeholder="留空为根目录" autocomplete="off" spellcheck="false">
           </label>
           <label class="file-pick" for="resFileInput">
             <input id="resFileInput" type="file" multiple>
@@ -276,7 +266,6 @@
         <div class="card-head">
           <div>
             <h2>资源文件 <span class="count-pill" id="resCountPill">0</span></h2>
-            <p>删除资源会同时移除数据记录和仓库中的文件。</p>
           </div>
           <label class="search-field search-field-sm">
             <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-search"></use></svg>
@@ -293,7 +282,7 @@
         <div class="editor-head">
           <div class="editor-title">
             <h2>关于我</h2>
-            <p id="aboutMeta">编辑 about.md，保存后关于页会直接读取这份内容。</p>
+            <p id="aboutMeta" hidden></p>
           </div>
           <div class="editor-actions">
             <button class="btn btn-ghost btn-sm" id="aboutResetBtn" type="button">重置</button>
@@ -348,6 +337,6 @@
 <script src="assets/markdown.js"></script>
 <script src="assets/script.js"></script>
 <script src="assets/admin-config.js"></script>
-<script src="assets/admin.js?v=3"></script>
+<script src="assets/admin.js?v=4"></script>
 </body>
 </html>

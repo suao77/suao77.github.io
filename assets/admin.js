@@ -35,10 +35,10 @@
   };
 
   var TAB_META = {
-    overview: { eyebrow: 'Overview', title: '概览', sub: '站点内容一目了然，快速进入编辑。' },
-    notes: { eyebrow: 'Notes', title: '笔记', sub: '按文件夹管理学习笔记，Markdown 保存后立即发布。' },
-    resources: { eyebrow: 'Resources', title: '资源', sub: '上传或删除资源文件，资源页会自动更新。' },
-    about: { eyebrow: 'About', title: '关于我', sub: '编辑站点「关于我」页面的 Markdown 内容。' }
+    overview: { eyebrow: 'Overview', title: '概览' },
+    notes: { eyebrow: 'Notes', title: '笔记' },
+    resources: { eyebrow: 'Resources', title: '资源' },
+    about: { eyebrow: 'About', title: '关于我' }
   };
 
   /* ---------------- GitHub API ---------------- */
@@ -435,7 +435,6 @@
     var meta = TAB_META[name];
     $('tabEyebrow').textContent = meta.eyebrow;
     $('tabTitle').textContent = meta.title;
-    $('tabSubtitle').textContent = meta.sub;
     document.querySelectorAll('.aside-link').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-tab') === name);
     });
@@ -896,9 +895,9 @@
     $('aboutWordCount').textContent = countWords($('aboutEditor').value) + ' 字';
   }
   function updateAboutMeta() {
-    $('aboutMeta').textContent = state.aboutDirty
-      ? '有未保存的改动 · 保存会更新 about.md'
-      : '编辑 about.md，保存后关于页会直接读取这份内容。';
+    var el = $('aboutMeta');
+    el.textContent = state.aboutDirty ? '有未保存的改动' : '';
+    el.hidden = !state.aboutDirty;
   }
   function setAboutMode(mode) {
     state.aboutMode = mode;
