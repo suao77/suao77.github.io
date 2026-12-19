@@ -473,6 +473,18 @@
     try { sessionStorage.removeItem(TOKEN_SESSION); } catch (e) {}
     try { localStorage.removeItem(TOKEN_LOCAL); } catch (e) {}
   }
+  function clearSiteCache() {
+    if (!('caches' in window)) return Promise.resolve();
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+    }).catch(function () {});
+  }
+  function reloadFresh(url) {
+    clearSiteCache().then(function () {
+      if (url) location.href = url;
+      else location.reload();
+    });
+  }
   function logout() {
     clearStored();
     state.token = '';
@@ -505,6 +517,7 @@
         try { window.ADMIN_CONFIG = JSON.parse(cfgText.replace(/^\s*window\.ADMIN_CONFIG\s*=\s*/, '').replace(/;\s*$/, '')); } catch (e) {}
         hideModal('saPasswordModal');
         UI.toast('管理员密码已更新');
+        clearSiteCache();
       })
       .catch(function (err) { setError('saPasswordError', err && err.message ? err.message : '保存失败'); })
       .then(function () {
@@ -624,9 +637,9 @@
       var page = document.body.dataset.page;
       setTimeout(function () {
         if (editor.kind === 'note' && page === 'note') {
-          location.href = 'note.html?note=' + encodeURIComponent(path);
+          reloadFresh('note.html?note=' + encodeURIComponent(path));
         } else {
-          location.reload();
+          reloadFresh();
         }
       }, 700);
       state.editor = null;
@@ -667,8 +680,8 @@
       hideModal('saEditorModal');
       state.editor = null;
       setTimeout(function () {
-        if (document.body.dataset.page === 'note') location.href = 'notes.html';
-        else location.reload();
+        if (document.body.dataset.page === 'note') reloadFresh('notes.html');
+        else reloadFresh();
       }, 700);
     }).then(function () {
       state.busy = false;
@@ -743,7 +756,7 @@
     }).then(function () {
       hideModal('saUploadModal');
       UI.toast('已上传 ' + uploaded.length + ' 个文件，正在刷新…');
-      setTimeout(function () { location.reload(); }, 800);
+      setTimeout(function () { reloadFresh(); }, 800);
     }).catch(function (err) {
       setError('saUploadError', err && err.message ? err.message : '上传失败');
     }).then(function () {
@@ -781,7 +794,7 @@
       });
     }).then(function () {
       UI.toast('已删除 ' + keys.length + ' 个资源，正在刷新…');
-      setTimeout(function () { location.reload(); }, 700);
+      setTimeout(function () { reloadFresh(); }, 700);
     }).catch(function (err) {
       UI.toast('删除失败：' + (err && err.message ? err.message : err));
     }).then(function () { state.busy = false; });
@@ -858,7 +871,7 @@
             if (!window.confirm('确定删除选中的 ' + keys.length + ' 篇笔记吗？删除后会直接发布到线上。')) return;
             if (state.busy) return;
             state.busy = true;
-            deleteNotesByKeys(keys, function () { setTimeout(function () { location.reload(); }, 700); }).then(function () { state.busy = false; });
+            deleteNotesByKeys(keys, function () { setTimeout(function () { reloadFresh(); }, 700); }).then(function () { state.busy = false; });
           });
         });
       return;
@@ -935,16 +948,14 @@
   function restore() {
     var token = '';
     try { token = sessionStorage.getItem(TOKEN_SESSION) || localStorage.getItem(TOKEN_LOCAL) || ''; } catch (e) {}
-    if (!token) { state.resolved = true; return; }
-    validateToken(token).then(function () {
+    if (token) {
       state.token = token;
       state.active = true;
       state.resolved = true;
       emit('restore');
-    }, function (err) {
-      state.resolved = true;
-      if (err && err.status === 401) clearStored();
-    });
+      return;
+    }
+    state.resolved = true;
   }
 
   restore();

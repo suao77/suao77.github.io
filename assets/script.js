@@ -126,4 +126,26 @@
     }
   };
   window.SiteUI = UI;
+
+  /* service worker: precache pages/assets so navigation is instant on slow networks */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        function prefetch(sw) {
+          if (sw) {
+            try { sw.postMessage({ type: 'prefetch' }); } catch (e) {}
+          }
+        }
+        if (reg.active) prefetch(reg.active);
+        navigator.serviceWorker.ready.then(function (r) { prefetch(r.active); });
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'activated') prefetch(nw);
+          });
+        });
+      }).catch(function () {});
+    });
+  }
 })();
