@@ -367,7 +367,7 @@
         backLink.title = '返回主页';
       } else {
         var parentDir = currentDir.split('/').slice(0, -1).join('/');
-        backLink.href = 'resources.html' + (parentDir ? '#/' + encodeDir(parentDir) : '');
+        backLink.href = parentDir ? '#/' + encodeDir(parentDir) : '#/';
         backLink.title = '返回上级目录';
       }
     }

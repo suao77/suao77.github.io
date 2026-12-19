@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — instant navigation on slow networks */
 'use strict';
 
-const VERSION = 'suao77-v3';
+const VERSION = 'suao77-v4';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 const SCOPE = self.registration.scope;
@@ -19,9 +19,9 @@ const CORE_ASSETS = [
   'assets/avatar.webp',
   'assets/data/notes.js',
   'assets/data/resources.js',
-  'assets/notes.js?v=6',
+  'assets/notes.js?v=7',
   'assets/note.js?v=5',
-  'assets/resources.js?v=6',
+  'assets/resources.js?v=7',
   'assets/about.js?v=3',
   'assets/minesweeper.js',
   'assets/vendor/marked.min.js',
