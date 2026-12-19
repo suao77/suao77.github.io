@@ -2392,3 +2392,31 @@ button.profile-link { font-family: inherit; cursor: pointer; }
   .ms-controls { gap: 8px; }
   .ms-stats { justify-content: flex-start; }
 }
+
+/* touch devices: avoid sticky :hover/:active feedback after tapping or going back */
+@media (hover: none), (pointer: coarse) {
+  .portal-card {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  body[data-page="home"] .portal-card:hover,
+  body[data-page="home"] .portal-card:active {
+    transform: none;
+    border-color: var(--border);
+    box-shadow: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+  }
+  html[data-theme="light"] body[data-page="home"] .portal-card:hover,
+  html[data-theme="light"] body[data-page="home"] .portal-card:active {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.45));
+  }
+  body[data-page="home"] .portal-card:hover::before { opacity: 0; }
+  body[data-page="home"] .portal-card:hover::after { opacity: 0; transform: scaleY(0.3); }
+  body[data-page="home"] .portal-card:hover .portal-icon {
+    transform: none;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--accent);
+  }
+  html[data-theme="light"] body[data-page="home"] .portal-card:hover .portal-icon { background: rgba(255, 255, 255, 0.65); }
+  body[data-page="home"] .portal-card:hover .portal-arrow { transform: none; color: var(--faint); }
+}

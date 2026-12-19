@@ -165,4 +165,11 @@
       navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {});
     });
   }
+
+  /* mobile back/bfcache restore: clear leftover focus/active state */
+  window.addEventListener('pageshow', function () {
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    } catch (e) {}
+  });
 })();
