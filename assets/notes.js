@@ -9,6 +9,7 @@
   var toggle = document.getElementById('sidebarToggle');
   var totalEl = document.getElementById('noteCount');
   var folderEl = document.getElementById('folderCount');
+  var backLink = document.getElementById('notesBack');
   if (!data || !main) return;
 
   var files = data.files || {};
@@ -239,6 +240,16 @@
   }
 
   function renderAll() {
+    if (backLink) {
+      if (!currentDir) {
+        backLink.href = 'index.html';
+        backLink.title = '返回主页';
+      } else {
+        var parentDir = currentDir.split('/').slice(0, -1).join('/');
+        backLink.href = 'notes.html' + (parentDir ? '#/' + encodeDir(parentDir) : '');
+        backLink.title = '返回上级目录';
+      }
+    }
     renderTree();
     if (query) renderSearch();
     else renderDir();

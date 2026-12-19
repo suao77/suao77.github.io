@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#090b11">
   <link rel="icon" href="assets/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
-  <link rel="stylesheet" href="assets/style.css?v=7">
+  <link rel="stylesheet" href="assets/style.css?v=8">
   <script>(function(){var t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body data-page="resources">
@@ -21,7 +21,10 @@
 
 <main class="page">
   <div class="container">
-    <a class="page-back" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回</a>
+    <div class="page-nav">
+      <a class="page-back" id="resBack" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回</a>
+      <a class="page-back page-home-link" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-home"></use></svg>回到主页</a>
+    </div>
     <div class="page-head" data-reveal>
       <div>
         <p class="eyebrow">Resources</p>
@@ -77,6 +80,6 @@
 <script src="assets/admin-config.js"></script>
 <script src="assets/admin.js?v=3"></script>
 <script src="assets/data/resources.js"></script>
-<script src="assets/resources.js?v=5"></script>
+<script src="assets/resources.js?v=6"></script>
 </body>
 </html>

@@ -637,6 +637,16 @@ html[data-theme="light"] .portal-icon { background: rgba(255, 255, 255, 0.65); }
 }
 .page-back:hover { color: var(--text); background: var(--panel-hover); }
 .page-back .icon { width: 15px; height: 15px; }
+.page-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0 16px -9px;
+}
+.page-nav .page-back { margin: 0; }
+.page-home-link { color: var(--accent); }
+.page-home-link:hover { color: var(--accent-strong); }
 
 .page-head {
   display: flex;
