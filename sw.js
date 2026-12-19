@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — low-traffic runtime cache (only what you actually visit) */
 'use strict';
 
-const VERSION = 'suao77-v19';
+const VERSION = 'suao77-v20';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 

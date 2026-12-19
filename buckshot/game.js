@@ -67,7 +67,9 @@
     bloodFlash: document.getElementById('bloodFlash'),
     roundGlyph: document.getElementById('roundGlyph'),
     sceneBg: document.getElementById('sceneBg'),
-    hudHp: document.getElementById('hudHp')
+    hudHp: document.getElementById('hudHp'),
+    hudCrt: document.getElementById('hudCrt'),
+    roundCrt: document.getElementById('roundCrt')
   };
 
   var state = null;
@@ -199,6 +201,14 @@
     setTimeout(function () { if (els.bloodFlash) els.bloodFlash.classList.remove('show'); }, 320);
   }
   function currentStage() { return STAGES[state ? state.stageIndex : 0]; }
+  function crtHtml(dHp, pHp, maxHp) {
+    function row(name, hp, cls) {
+      var ticks = '';
+      for (var i = 0; i < maxHp; i++) ticks += '<span class="crt-tick' + (i < hp ? ' on' : '') + '"></span>';
+      return '<div class="crt-row ' + cls + '"><span class="crt-name">' + name + '</span><span class="crt-ticks">' + ticks + '</span><span class="crt-hp">' + hp + '/' + maxHp + '</span></div>';
+    }
+    return row('庄家', dHp, 'dealer') + row('你', pHp, 'player');
+  }
   function render() {
     if (!state) return;
     var stage = currentStage();
@@ -229,6 +239,7 @@
     if (state.dealerCuffed) tips.push('庄家被手铐锁住');
     if (state.playerCuffed) tips.push('你被手铐锁住');
     els.knowLine.textContent = tips.join(' · ');
+    if (els.hudCrt) els.hudCrt.innerHTML = crtHtml(state.dealerHp, state.playerHp, maxHp);
     if (els.hudHp) els.hudHp.textContent = '庄家 ' + state.dealerHp + ' / ' + maxHp + ' · 你 ' + state.playerHp + ' / ' + maxHp;
     if (els.sceneBg) {
       var wantScene = state.phase === 'player' ? 'orig/scene_table.webp' : 'orig/scene_room.webp';
@@ -253,7 +264,8 @@
   function renderRoundIntro() {
     var stage = currentStage();
     var batch = stage.batches[state.batchIndex];
-    if (els.roundGlyph) els.roundGlyph.alt = '原版轮次显示器 · 第 ' + stage.num + ' 轮';
+    if (els.roundGlyph) { els.roundGlyph.src = 'orig/round_' + stage.num + '.png'; els.roundGlyph.alt = '第 ' + stage.num + ' 轮'; }
+    if (els.roundCrt) els.roundCrt.innerHTML = crtHtml(state.dealerHp, state.playerHp, stage.maxHp);
     els.roundKicker.textContent = 'ROUND ' + stage.num + ' · BATCH ' + (state.batchIndex + 1);
     els.roundTitle.textContent = '第 ' + stage.num + ' 轮 · 第 ' + (state.batchIndex + 1) + ' / ' + stage.batches.length + ' 回合';
     els.introDealerHealth.innerHTML = hearts(state.dealerHp, stage.maxHp);

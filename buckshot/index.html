@@ -23,7 +23,7 @@
 
   <section class="hud">
     <div class="health-board">
-      <img src="orig/health_monitor.webp" alt="原版血量显示器">
+      <div class="crt-monitor"><div class="crt-screen" id="hudCrt"></div></div>
       <div class="health-readout" id="hudHp">庄家 2 / 2 · 你 2 / 2</div>
     </div>
     <div class="center-hud">
@@ -86,12 +86,12 @@
 
   <div class="overlay hidden" id="roundOverlay">
     <div class="round-card">
-      <img class="round-monitor-img" id="roundGlyph" src="orig/round_monitor.webp" alt="原版轮次显示器">
+      <div class="round-crt"><img class="round-glyph" id="roundGlyph" src="orig/round_1.png" alt="第 1 轮"></div>
       <p class="kicker" id="roundKicker">ROUND 1</p>
       <h2 id="roundTitle">第 1 轮 · 第 1 回合</h2>
       <div class="round-hp">
         <div class="hp-box orig-health-box">
-          <img class="round-health-img" src="orig/health_monitor.webp" alt="原版血量显示器">
+          <div class="crt-monitor round-crt-monitor"><div class="crt-screen" id="roundCrt"></div></div>
           <div class="orig-health-readout">
             <span>庄家 <b id="introDealerNum">2 / 2</b></span>
             <span>你 <b id="introPlayerNum">2 / 2</b></span>
@@ -102,8 +102,7 @@
           </div>
         </div>
       </div>
-      <img class="round-ammo-img" src="orig/ammo_view.webp" alt="原版弹仓画面">
-      <div class="intro-shells" id="introShells" hidden></div>
+      <div class="ammo-stage"><div class="intro-shells" id="introShells"></div></div>
       <p class="intro-line" id="introAmmo"></p>
       <p class="intro-note" id="introNote"></p>
       <button class="btn btn-start" id="roundStartBtn" type="button">开始回合</button>
