@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>恶魔轮盘 · 2D 复刻 Demo</title>
+<meta name="theme-color" content="#090b11">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="game" id="game">
+  <img class="scene-bg" src="bg.png" alt="">
+  <div class="vignette"></div>
+  <div class="grain"></div>
+
+  <header class="topbar">
+    <a class="back" href="../games.html">← 返回小游戏</a>
+    <div class="title">BUCKSHOT ROULETTE <span>2D DEMO</span></div>
+    <button class="mute-btn" id="muteBtn" type="button" title="音乐开关">♪</button>
+  </header>
+
+  <section class="hud">
+    <div class="side dealer-side">
+      <div class="who"><span class="dot red"></span>庄家 <small>DEALER</small></div>
+      <div class="health" id="dealerHealth"></div>
+      <div class="dealer-items" id="dealerItems"></div>
+    </div>
+    <div class="center-hud">
+      <div class="round-label" id="roundLabel">第 1 轮</div>
+      <div class="shell-counter" id="shellCounter"></div>
+      <div class="know-line" id="knowLine"></div>
+    </div>
+    <div class="side player-side">
+      <div class="who"><span class="dot"></span>你 <small>PLAYER</small></div>
+      <div class="health" id="playerHealth"></div>
+    </div>
+  </section>
+
+  <main class="table-area">
+    <div class="gun-wrap" id="gunWrap" aria-hidden="true">
+      <div class="gun">
+        <div class="gun-body"></div>
+        <div class="gun-barrel"></div>
+        <div class="gun-grip"></div>
+        <div class="gun-pump"></div>
+        <div class="gun-muzzle"></div>
+      </div>
+      <div class="gun-shadow"></div>
+    </div>
+    <div class="table-msg" id="tableMsg">点击「开始游戏」进入这一局</div>
+  </main>
+
+  <div class="item-bar" id="itemBar"></div>
+
+  <div class="actions">
+    <button class="btn btn-self" id="btnSelf" type="button" disabled>对自己开枪</button>
+    <button class="btn btn-dealer" id="btnDealer" type="button" disabled>对庄家开枪</button>
+  </div>
+
+  <div class="log" id="log" aria-live="polite"></div>
+
+  <div class="overlay" id="startOverlay">
+    <div class="start-card">
+      <img class="cover" src="cover.webp" alt="Buckshot Roulette">
+      <div class="start-copy">
+        <p class="kicker">2D 网页复刻 · 首版 Demo</p>
+        <h1>恶魔轮盘</h1>
+        <p class="tagline">TWO PLAYERS. ONE SHOTGUN.</p>
+        <ul class="rules">
+          <li>弹仓里混着实弹和空包，屏幕会告诉你各有几发，但顺序是随机的。</li>
+          <li>轮到你时，可以 <b>对自己开枪</b> 或 <b>对庄家开枪</b>。空包打自己可以保留回合。</li>
+          <li>使用道具改变局势：放大镜、香烟、手锯、啤酒、手铐、逆转器。</li>
+          <li>先打空对方生命的一方获胜。弹仓打空后会自动重新装弹并发放新道具。</li>
+        </ul>
+        <div class="start-actions">
+          <button class="btn btn-start" id="startBtn" type="button">开始游戏</button>
+          <button class="btn btn-ghost" id="restartBtn" type="button">重开</button>
+        </div>
+        <p class="hint">建议开启声音 · 手机和电脑都能玩</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="endOverlay">
+    <div class="end-card">
+      <p class="kicker" id="endKicker">GAME OVER</p>
+      <h2 id="endTitle">你赢了</h2>
+      <p id="endText">庄家倒在了桌子对面。</p>
+      <button class="btn btn-start" id="endRestartBtn" type="button">再来一局</button>
+    </div>
+  </div>
+
+  <audio id="bgm" src="audio/bgm.ogg" loop preload="auto"></audio>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
