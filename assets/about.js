@@ -12,6 +12,6 @@
       else root.textContent = md;
     })
     .catch(function () {
-      root.innerHTML = '<p>关于我暂时加载失败了，可以直接编辑站点根目录的 about.md 后再刷新。</p>';
+      root.innerHTML = '<p>加载失败</p>';
     });
 })();

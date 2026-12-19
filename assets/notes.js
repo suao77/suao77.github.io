@@ -158,7 +158,7 @@
     return '<div class="empty-state">' +
       '<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder-open"></use></svg>' +
       '<strong>' + esc(title) + '</strong>' +
-      '<p>' + esc(text) + '</p>' +
+      (text ? '<p>' + esc(text) + '</p>' : '') +
       (action || '') +
     '</div>';
   }
@@ -187,7 +187,7 @@
       out += '<div class="file-list">' + dirFiles.map(function (k) { return fileRow(k, ''); }).join('') + '</div>';
     }
     if (!subs.length && !dirFiles.length) {
-      out += emptyHtml(currentDir ? '这个文件夹还是空的' : '还没有笔记', currentDir ? '这里暂时没有放笔记，去别的文件夹看看吧。' : '把 Markdown 文件放进学习笔记目录，再运行构建脚本就会出现在这里。', currentDir ? '<button type="button" data-goto-dir="">回到根目录</button>' : '');
+      out += emptyHtml(currentDir ? '这个文件夹还是空的' : '还没有笔记', '', currentDir ? '<button type="button" data-goto-dir="">回到根目录</button>' : '');
     }
     main.innerHTML = out;
   }
@@ -208,7 +208,7 @@
       '<svg class="icon sep" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"></use></svg>' +
       '<span class="current">搜索 “' + esc(q) + '”</span></nav>';
     if (!res.length) {
-      out += emptyHtml('没有找到相关笔记', '换个关键词试试，或者回到文件夹里浏览。', '<button type="button" data-clear-search>清空搜索</button>');
+      out += emptyHtml('没有找到相关笔记', '', '<button type="button" data-clear-search>清空搜索</button>');
     } else {
       out += '<div class="list-heading"><h2>搜索结果</h2><span class="text-btn" style="cursor:default">' + res.length + ' 篇</span></div>';
       out += '<div class="file-list">' + res.map(function (k) { return fileRow(k, q); }).join('') + '</div>';

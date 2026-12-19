@@ -27,13 +27,13 @@
     if (pagerEl) pagerEl.innerHTML = '';
     contentEl.innerHTML = '<div class="empty-state">' +
       '<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder-open"></use></svg>' +
-      '<strong>' + esc(title) + '</strong><p>' + esc(text) + '</p>' +
+      '<strong>' + esc(title) + '</strong>' + (text ? '<p>' + esc(text) + '</p>' : '') +
       '<a class="btn" href="notes.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回笔记</a>' +
     '</div>';
   }
 
   if (!f) {
-    showEmpty('没有找到这篇笔记', '链接可能旧了，或者这篇笔记已经被移走。回到笔记目录再找找看。');
+    showEmpty('没有找到这篇笔记', '');
     document.title = '未找到笔记 · suao77';
     return;
   }
