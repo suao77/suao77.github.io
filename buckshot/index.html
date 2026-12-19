@@ -10,31 +10,31 @@
 </head>
 <body>
 <div class="game" id="game">
-  <img class="scene-bg" src="bg.png" alt="">
+  <img class="scene-bg" id="sceneBg" src="orig/scene_room.webp" alt="">
   <div class="vignette"></div>
   <div class="grain"></div>
   <div class="blood-flash" id="bloodFlash"></div>
 
   <header class="topbar">
     <a class="back" href="../games.html">← 返回小游戏</a>
-    <div class="title">BUCKSHOT ROULETTE <span>2D DEMO</span></div>
+    <div class="title">BUCKSHOT ROULETTE</div>
     <button class="mute-btn" id="muteBtn" type="button" title="音乐开关">♪</button>
   </header>
 
   <section class="hud">
-    <div class="side dealer-side">
-      <div class="who"><span class="dot red"></span>庄家 <small>DEALER</small></div>
-      <div class="health" id="dealerHealth"></div>
-      <div class="dealer-items" id="dealerItems"></div>
+    <div class="health-board">
+      <img src="orig/health_monitor.webp" alt="原版血量显示器">
+      <div class="health-readout" id="hudHp">庄家 2 / 2 · 你 2 / 2</div>
     </div>
     <div class="center-hud">
       <div class="round-label" id="roundLabel">第 1 轮</div>
       <div class="shell-counter" id="shellCounter"></div>
       <div class="know-line" id="knowLine"></div>
     </div>
-    <div class="side player-side">
-      <div class="who"><span class="dot"></span>你 <small>PLAYER</small></div>
+    <div hidden>
+      <div class="health" id="dealerHealth"></div>
       <div class="health" id="playerHealth"></div>
+      <div class="dealer-items" id="dealerItems"></div>
     </div>
   </section>
 
@@ -86,22 +86,24 @@
 
   <div class="overlay hidden" id="roundOverlay">
     <div class="round-card">
-      <img class="round-glyph" id="roundGlyph" src="orig/round_1.png" alt="第 1 轮">
+      <img class="round-monitor-img" id="roundGlyph" src="orig/round_monitor.webp" alt="原版轮次显示器">
       <p class="kicker" id="roundKicker">ROUND 1</p>
       <h2 id="roundTitle">第 1 轮 · 第 1 回合</h2>
       <div class="round-hp">
-        <div class="hp-box">
-          <div class="who"><span class="dot red"></span>庄家 <small>DEALER</small></div>
-          <div class="health" id="introDealerHealth"></div>
-          <div class="hp-num" id="introDealerNum">2 / 2</div>
-        </div>
-        <div class="hp-box">
-          <div class="who"><span class="dot"></span>你 <small>PLAYER</small></div>
-          <div class="health" id="introPlayerHealth"></div>
-          <div class="hp-num" id="introPlayerNum">2 / 2</div>
+        <div class="hp-box orig-health-box">
+          <img class="round-health-img" src="orig/health_monitor.webp" alt="原版血量显示器">
+          <div class="orig-health-readout">
+            <span>庄家 <b id="introDealerNum">2 / 2</b></span>
+            <span>你 <b id="introPlayerNum">2 / 2</b></span>
+          </div>
+          <div hidden>
+            <div class="health" id="introDealerHealth"></div>
+            <div class="health" id="introPlayerHealth"></div>
+          </div>
         </div>
       </div>
-      <div class="intro-shells" id="introShells"></div>
+      <img class="round-ammo-img" src="orig/ammo_view.webp" alt="原版弹仓画面">
+      <div class="intro-shells" id="introShells" hidden></div>
       <p class="intro-line" id="introAmmo"></p>
       <p class="intro-note" id="introNote"></p>
       <button class="btn btn-start" id="roundStartBtn" type="button">开始回合</button>

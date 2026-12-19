@@ -65,7 +65,9 @@
     bgm: document.getElementById('bgm'),
     muteBtn: document.getElementById('muteBtn'),
     bloodFlash: document.getElementById('bloodFlash'),
-    roundGlyph: document.getElementById('roundGlyph')
+    roundGlyph: document.getElementById('roundGlyph'),
+    sceneBg: document.getElementById('sceneBg'),
+    hudHp: document.getElementById('hudHp')
   };
 
   var state = null;
@@ -227,6 +229,11 @@
     if (state.dealerCuffed) tips.push('庄家被手铐锁住');
     if (state.playerCuffed) tips.push('你被手铐锁住');
     els.knowLine.textContent = tips.join(' · ');
+    if (els.hudHp) els.hudHp.textContent = '庄家 ' + state.dealerHp + ' / ' + maxHp + ' · 你 ' + state.playerHp + ' / ' + maxHp;
+    if (els.sceneBg) {
+      var wantScene = state.phase === 'player' ? 'orig/scene_table.webp' : 'orig/scene_room.webp';
+      if (els.sceneBg.getAttribute('src') !== wantScene) els.sceneBg.setAttribute('src', wantScene);
+    }
     var disabled = !state || state.phase !== 'player' || busy || !state.playerTurn || state.over;
     els.btnSelf.disabled = disabled;
     els.btnDealer.disabled = disabled;
@@ -246,10 +253,7 @@
   function renderRoundIntro() {
     var stage = currentStage();
     var batch = stage.batches[state.batchIndex];
-    if (els.roundGlyph) {
-      els.roundGlyph.src = 'orig/round_' + stage.num + '.png';
-      els.roundGlyph.alt = '第 ' + stage.num + ' 轮';
-    }
+    if (els.roundGlyph) els.roundGlyph.alt = '原版轮次显示器 · 第 ' + stage.num + ' 轮';
     els.roundKicker.textContent = 'ROUND ' + stage.num + ' · BATCH ' + (state.batchIndex + 1);
     els.roundTitle.textContent = '第 ' + stage.num + ' 轮 · 第 ' + (state.batchIndex + 1) + ' / ' + stage.batches.length + ' 回合';
     els.introDealerHealth.innerHTML = hearts(state.dealerHp, stage.maxHp);
@@ -260,7 +264,7 @@
     for (var i = 0; i < batch[0]; i++) html += '<span class="shell live"></span>';
     for (var j = 0; j < batch[1]; j++) html += '<span class="shell blank"></span>';
     els.introShells.innerHTML = html;
-    els.introAmmo.innerHTML = '实弹 <b class="live">' + batch[0] + ' 发</b> · 空包 <b class="blank">' + batch[1] + ' 发</b> · 共 ' + (batch[0] + batch[1]) + ' 发（顺序随机）';
+    els.introAmmo.innerHTML = '<b class="live">' + batch[0] + ' 实弹</b>，<b class="blank">' + batch[1] + ' 空包</b>（共 ' + (batch[0] + batch[1]) + ' 发，顺序随机）';
     var note = stage.itemCount > 0
       ? '本回合双方各获得 ' + stage.itemCount + ' 件新道具'
       : '第一轮双方都没有道具';
