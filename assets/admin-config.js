@@ -1,0 +1,1 @@
+window.ADMIN_CONFIG = {"v":1,"owner":"suao77","repo":"suao77.github.io","branch":"main","kdf":"PBKDF2-SHA256","iterations":310000,"salt":"bGszTl25/hXBNRo93mRvkg==","iv":"5O5mLw7qRIBk5Gys","ciphertext":"d9xYhBODTOhqSm3GE0XjeJABkPE3zOLJtTD5M0UvxlPR1gXvE9baKS+I4UizNMxL5hTgwzV+9mM="};
