@@ -6,6 +6,8 @@
   var metaEl = document.getElementById('noteMeta');
   var tocEl = document.getElementById('noteToc');
   var tocList = document.getElementById('noteTocList');
+  var tocToggle = document.getElementById('tocToggle');
+  var tocClose = document.getElementById('tocClose');
   var pagerEl = document.getElementById('notePager');
   var layout = document.getElementById('readerLayout');
   var progressEl = document.getElementById('readingProgress');
@@ -23,6 +25,7 @@
     if (titleEl) titleEl.textContent = title;
     if (metaEl) metaEl.innerHTML = '';
     if (tocEl) tocEl.hidden = true;
+    if (tocToggle) tocToggle.hidden = true;
     if (layout) layout.classList.add('no-toc');
     if (pagerEl) pagerEl.innerHTML = '';
     contentEl.innerHTML = '<div class="empty-state">' +
@@ -65,6 +68,7 @@
   if (!hs.length) {
     if (layout) layout.classList.add('no-toc');
     if (tocEl) tocEl.hidden = true;
+    if (tocToggle) tocToggle.hidden = true;
   } else if (tocList) {
     tocList.innerHTML = hs.map(function (h) {
       return '<a class="toc-link lv-' + Math.max(1, Math.min(4, h.level)) + '" href="#' + h.id + '" data-target="' + h.id + '">' + esc(h.text) + '</a>';
@@ -76,6 +80,20 @@
       var target = document.getElementById(a.getAttribute('data-target'));
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+    if (tocToggle) {
+      function setTocOpen(open) {
+        if (!tocEl) return;
+        tocEl.classList.toggle('open', open);
+        tocToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      tocToggle.addEventListener('click', function () {
+        setTocOpen(!tocEl.classList.contains('open'));
+      });
+      if (tocClose) tocClose.addEventListener('click', function () { setTocOpen(false); });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && tocEl.classList.contains('open')) setTocOpen(false);
+      });
+    }
   }
 
   /* prev / next in the same order as the data file */

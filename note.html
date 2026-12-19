@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#090b11">
   <link rel="icon" href="assets/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/style.css?v=3">
   <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
   <script>(function(){var t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';document.documentElement.dataset.theme=t;})();</script>
 </head>
@@ -25,14 +25,24 @@
   <div class="container">
     <div class="reader-layout" id="readerLayout">
       <article class="reader">
-        <a class="reader-back" id="readerBack" href="notes.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回笔记</a>
+        <div class="reader-toolbar">
+          <a class="reader-back" id="readerBack" href="notes.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回笔记</a>
+          <button class="toc-toggle" id="tocToggle" type="button" aria-expanded="false" aria-controls="noteToc">
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-menu"></use></svg>目录
+          </button>
+        </div>
         <h1 class="reader-title" id="noteTitle">笔记</h1>
         <div class="reader-meta" id="noteMeta"></div>
         <div class="reader-card"><div class="prose" id="noteContent"></div></div>
         <nav class="reader-pager" id="notePager" aria-label="上一篇和下一篇"></nav>
       </article>
       <aside class="toc" id="noteToc" aria-label="文章目录">
-        <div class="toc-title">目录</div>
+        <div class="toc-head">
+          <div class="toc-title">目录</div>
+          <button class="toc-close" id="tocClose" type="button" aria-label="关闭目录" title="关闭目录">
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg>
+          </button>
+        </div>
         <div class="toc-list" id="noteTocList"></div>
       </aside>
     </div>
@@ -54,6 +64,6 @@
   <script src="assets/script.js"></script>
   <script src="assets/markdown.js"></script>
   <script src="assets/data/notes.js"></script>
-  <script src="assets/note.js"></script>
+  <script src="assets/note.js?v=3"></script>
 </body>
 </html>

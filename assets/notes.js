@@ -61,6 +61,32 @@
     var node = findNode(tree, dir);
     return node ? (node.children || []) : [];
   }
+  function timeOf(key) {
+    var t = Date.parse((files[key] || {}).modifiedAt || '');
+    return isNaN(t) ? 0 : t;
+  }
+  function sortFiles(list) {
+    return list.slice().sort(function (a, b) {
+      return timeOf(b) - timeOf(a) || String(a).localeCompare(String(b), 'zh-Hans-CN', { numeric: true });
+    });
+  }
+  function latestUnder(dir) {
+    var list = sortFiles(allFilesUnder(dir));
+    return list.length ? list[0] : null;
+  }
+  function folderRow(d) {
+    var latest = latestUnder(d.path);
+    var count = countUnder(d.path);
+    return '<a class="file-row folder-row" href="#/' + encodeDir(d.path) + '" data-goto-dir="' + esc(d.path) + '">' +
+      '<span class="file-icon"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg></span>' +
+      '<span class="file-body">' +
+        '<span class="file-title">' + esc(d.name) + '</span>' +
+        '<span class="file-excerpt">' + count + ' 篇笔记</span>' +
+      '</span>' +
+      '<span class="file-meta"><span class="file-tag">文件夹</span><span>' + (latest ? UI.formatDate(files[latest].modifiedAt) : '') + '</span></span>' +
+      '<svg class="icon file-arrow" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"></use></svg>' +
+    '</a>';
+  }
   function encodeDir(p) {
     return String(p || '').split('/').filter(Boolean).map(encodeURIComponent).join('/');
   }
@@ -164,29 +190,17 @@
   }
 
   function renderDir() {
-    var dirFiles = filesInDir(currentDir);
-    var subs = subdirs(currentDir);
+    var dirFiles = sortFiles(filesInDir(currentDir));
+    var subs = subdirs(currentDir).slice().sort(function (a, b) {
+      var ta = latestUnder(a.path), tb = latestUnder(b.path);
+      var va = ta ? timeOf(ta) : -1, vb = tb ? timeOf(tb) : -1;
+      return vb - va || String(a.name).localeCompare(String(b.name), 'zh-Hans-CN', { numeric: true });
+    });
     var out = crumbHtml(currentDir);
-    if (subs.length) {
-      out += '<div class="dir-heading"><h2>文件夹</h2><span class="text-btn" style="cursor:default">' + subs.length + ' 个</span></div>';
-      out += '<div class="folder-grid">';
-      subs.forEach(function (d) {
-        out += '<a class="folder-card" href="#/' + encodeDir(d.path) + '" data-goto-dir="' + esc(d.path) + '">' +
-          '<span class="folder-icon"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg></span>' +
-          '<span class="folder-body">' +
-            '<span class="folder-name">' + esc(d.name) + '</span>' +
-            '<span class="folder-meta">' + countUnder(d.path) + ' 篇笔记</span>' +
-          '</span>' +
-          '<svg class="icon folder-arrow" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"></use></svg>' +
-        '</a>';
-      });
-      out += '</div>';
-    }
-    if (dirFiles.length) {
-      out += '<div class="list-heading"><h2>文件</h2><span class="text-btn" style="cursor:default">' + dirFiles.length + ' 篇</span></div>';
-      out += '<div class="file-list">' + dirFiles.map(function (k) { return fileRow(k, ''); }).join('') + '</div>';
-    }
-    if (!subs.length && !dirFiles.length) {
+    var rows = subs.map(folderRow).concat(dirFiles.map(function (k) { return fileRow(k, ''); }));
+    if (rows.length) {
+      out += '<div class="file-list file-manager">' + rows.join('') + '</div>';
+    } else {
       out += emptyHtml(currentDir ? '这个文件夹还是空的' : '还没有笔记', '', currentDir ? '<button type="button" data-goto-dir="">回到根目录</button>' : '');
     }
     main.innerHTML = out;
@@ -202,7 +216,7 @@
 
   function renderSearch() {
     var q = query;
-    var res = searchKeys(q);
+    var res = sortFiles(searchKeys(q));
     var out = '<nav class="breadcrumb" aria-label="当前路径">' +
       '<button type="button" data-goto-dir="">' + esc(rootName) + '</button>' +
       '<svg class="icon sep" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"></use></svg>' +
@@ -211,7 +225,7 @@
       out += emptyHtml('没有找到相关笔记', '', '<button type="button" data-clear-search>清空搜索</button>');
     } else {
       out += '<div class="list-heading"><h2>搜索结果</h2><span class="text-btn" style="cursor:default">' + res.length + ' 篇</span></div>';
-      out += '<div class="file-list">' + res.map(function (k) { return fileRow(k, q); }).join('') + '</div>';
+      out += '<div class="file-list file-manager">' + res.map(function (k) { return fileRow(k, q); }).join('') + '</div>';
     }
     main.innerHTML = out;
   }
@@ -246,7 +260,7 @@
       var btn = ev.target.closest('.tree-link');
       if (!btn) return;
       setDir(btn.getAttribute('data-dir') || '', { scroll: false });
-      if (window.innerWidth <= 900) closeSidebar();
+      closeSidebar();
     });
   }
   main.addEventListener('click', function (ev) {
