@@ -515,6 +515,17 @@
     });
   }
 
+  window.SiteResourcesAdmin = {
+    selectedKeys: selectedKeys,
+    currentDir: function () { return currentDir; },
+    clearSelection: function () {
+      selected = Object.create(null);
+      selectedOrder = [];
+      renderAll();
+    },
+    refresh: renderAll
+  };
+
   function readHashDir() {
     var raw = location.hash.replace(/^#\/?/, '');
     if (!raw) return '';

@@ -17,6 +17,7 @@
   var UI = window.SiteUI || { escapeHtml: function (s) { return String(s); }, formatDate: function () { return ''; } };
 
   function esc(s) { return UI.escapeHtml(s == null ? '' : s); }
+  function isAdmin() { return !!(window.SiteAdmin && window.SiteAdmin.isActive && window.SiteAdmin.isActive()); }
   function norm(s) { return String(s == null ? '' : s).toLowerCase(); }
   function prune(node) {
     if (!node || node.type !== 'dir') return null;
@@ -169,7 +170,7 @@
     var excerpt = q ? snippet(f, q) : (f.excerpt || '');
     var metaDir = (q && f.dir) ? esc(f.dir) + ' · ' : '';
     var href = 'note.html?note=' + encodeURIComponent(key);
-    return '<a class="file-row" href="' + href + '">' +
+    var row = '<a class="file-row" href="' + href + '">' +
       '<span class="file-icon"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-file"></use></svg></span>' +
       '<span class="file-body">' +
         '<span class="file-title">' + hi(title, q) + '</span>' +
@@ -178,6 +179,13 @@
       '<span class="file-meta"><span class="file-tag">' + metaDir + (f.words || 0) + ' 字</span><span>' + UI.formatDate(f.modifiedAt) + '</span></span>' +
       '<svg class="icon file-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>' +
     '</a>';
+    if (isAdmin()) {
+      return '<div class="sa-row-wrap">' +
+        '<label class="sa-row-check"><input type="checkbox" data-sa-check="' + esc(key) + '" aria-label="选择 ' + esc(title) + '"></label>' +
+        row +
+      '</div>';
+    }
+    return row;
   }
 
   function emptyHtml(title, text, action) {
@@ -342,6 +350,7 @@
     if (clearBtn) clearBtn.hidden = true;
     renderAll();
   });
+  document.addEventListener('siteadmin:change', function () { renderAll(); });
   currentDir = readHashDir();
   renderAll();
 })();

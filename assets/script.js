@@ -55,7 +55,13 @@
   var avatarEl = document.querySelector('.avatar-shell .avatar');
   if (avatarEl) {
     var openAdmin = function () {
-      window.location.href = 'admin.html';
+      if (window.SiteAdmin) {
+        if (window.SiteAdmin.isActive()) {
+          try { window.SiteUI.toast('已经是管理员登录状态'); } catch (e) {}
+        } else {
+          window.SiteAdmin.showLogin();
+        }
+      }
     };
     avatarEl.addEventListener('dblclick', function (e) {
       e.preventDefault();
