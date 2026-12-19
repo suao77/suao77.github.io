@@ -7,6 +7,8 @@
   var BRANCH = 'main';
   var API = 'https://api.github.com';
   var KDF_ITERATIONS = 310000;
+  var TOKEN_SESSION = 'suao77-admin-token';
+  var TOKEN_LOCAL = 'suao77-admin-token-remember';
 
   var $ = function (id) { return document.getElementById(id); };
   var UI = window.SiteUI || {
@@ -335,6 +337,9 @@
         throw new Error('后台配置的凭据无效，请重新配置。');
       }
       state.token = token;
+      sessionStorage.setItem(TOKEN_SESSION, token);
+      if ($('rememberLogin').checked) localStorage.setItem(TOKEN_LOCAL, token);
+      else localStorage.removeItem(TOKEN_LOCAL);
       $('passwordInput').value = '';
       await enterApp(user);
     } catch (err) {
@@ -345,6 +350,8 @@
   }
   function logout() {
     if ((state.noteDirty || state.aboutDirty) && !confirm('还有未保存的改动，确定退出登录吗？')) return;
+    sessionStorage.removeItem(TOKEN_SESSION);
+    localStorage.removeItem(TOKEN_LOCAL);
     state.token = '';
     state.notes = null;
     state.resources = null;
@@ -1039,7 +1046,27 @@
   });
 
   /* ---------------- boot ---------------- */
-  if (!window.ADMIN_CONFIG) {
-    showAuthError('后台还没有配置管理员凭据，请先部署 assets/admin-config.js。');
+  async function autoLogin() {
+    if (!window.ADMIN_CONFIG) {
+      showAuthError('后台还没有配置管理员凭据，请先部署 assets/admin-config.js。');
+      return;
+    }
+    var saved = sessionStorage.getItem(TOKEN_SESSION) || localStorage.getItem(TOKEN_LOCAL) || '';
+    if (!saved) return;
+    try {
+      var user = await api('GET', '/user', null, saved);
+      if (!user || String(user.login || '').toLowerCase() !== OWNER) throw new Error('invalid');
+      state.token = saved;
+      await enterApp(user);
+    } catch (err) {
+      if (err.status === 401 || err.message === 'invalid') {
+        sessionStorage.removeItem(TOKEN_SESSION);
+        localStorage.removeItem(TOKEN_LOCAL);
+        showAuthError('登录状态已失效，请重新输入密码。');
+      } else {
+        showAuthError('自动登录失败：' + err.message);
+      }
+    }
   }
+  autoLogin();
 })();

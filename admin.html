@@ -39,11 +39,15 @@
         <input id="passwordInput" type="password" placeholder="请输入管理员密码" autocomplete="current-password" spellcheck="false" required>
         <button class="auth-eye" id="togglePassword" type="button" aria-label="显示或隐藏密码">显示</button>
       </div>
+      <label class="auth-remember">
+        <input id="rememberLogin" type="checkbox" checked>
+        <span>在这个浏览器上记住登录状态</span>
+      </label>
       <p class="auth-error" id="authError" role="alert" hidden></p>
       <button class="btn btn-primary auth-submit" id="authSubmit" type="submit">登录</button>
     </form>
 
-    <p class="auth-tip">密码只用于验证管理员身份；登录状态不会保存在这个浏览器，关闭或刷新页面后需要重新输入。</p>
+    <p class="auth-tip">密码只用于验证管理员身份；登录状态会保存在当前浏览器，点左侧「退出登录」可以清除。</p>
 
     <a class="auth-back" href="index.html">
       <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回站点
