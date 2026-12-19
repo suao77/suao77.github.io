@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>资源 · suao77</title>
-  <meta name="description" content="suao77 的资源库：按文件夹整理，支持勾选并打包 ZIP 批量下载。">
+  <meta name="description" content="suao77 的资源库：按文件夹整理，支持单文件直接下载和批量下载。">
   <meta name="theme-color" content="#090b11">
   <link rel="icon" href="assets/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
@@ -54,8 +54,11 @@
       <div class="bulk-actions">
         <button class="btn btn-ghost" id="selectDirBtn" type="button">全选当前目录</button>
         <button class="btn btn-ghost" id="clearSelBtn" type="button" disabled>清空</button>
+        <button class="btn btn-ghost" id="downloadEachBtn" type="button" disabled hidden>
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-download"></use></svg><span id="downloadEachLabel">逐个下载</span>
+        </button>
         <button class="btn btn-primary" id="downloadSelBtn" type="button" disabled>
-          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-download"></use></svg>下载选中（ZIP）
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-download"></use></svg><span id="downloadSelLabel">下载文件</span>
         </button>
       </div>
     </div>
@@ -71,6 +74,6 @@
 
 <script src="assets/script.js?v=5"></script>
 <script src="assets/data/resources.js"></script>
-<script src="assets/resources.js?v=7"></script>
+<script src="assets/resources.js?v=8"></script>
 </body>
 </html>

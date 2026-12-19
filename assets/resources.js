@@ -13,6 +13,7 @@
   var selectDirBtn = document.getElementById('selectDirBtn');
   var clearSelBtn = document.getElementById('clearSelBtn');
   var downloadSelBtn = document.getElementById('downloadSelBtn');
+  var downloadEachBtn = document.getElementById('downloadEachBtn');
   var backLink = document.getElementById('resBack');
   if (!data || !main) return;
 
@@ -249,6 +250,17 @@
     function p(n) { return String(n).padStart(2, '0'); }
     return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
   }
+  function directDownload(key) {
+    var f = files[key];
+    if (!f || !f.url) return;
+    var a = document.createElement('a');
+    a.href = f.url;
+    a.download = f.name || key.split('/').pop() || 'download';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
 
   /* ---------- rendering ---------- */
   function updateBulk() {
@@ -257,7 +269,17 @@
     list.forEach(function (k) { total += Number(files[k].size) || 0; });
     if (selCountEl) selCountEl.textContent = String(list.length);
     if (selSizeEl) selSizeEl.textContent = UI.formatSize(total);
-    if (downloadSelBtn) downloadSelBtn.disabled = list.length === 0;
+    if (downloadSelBtn) {
+      downloadSelBtn.disabled = list.length === 0;
+      var selLabel = document.getElementById('downloadSelLabel');
+      if (selLabel) selLabel.textContent = list.length > 1 ? '打包下载（ZIP）' : '下载文件';
+    }
+    if (downloadEachBtn) {
+      downloadEachBtn.hidden = list.length <= 1;
+      downloadEachBtn.disabled = list.length <= 1;
+      var eachLabel = document.getElementById('downloadEachLabel');
+      if (eachLabel) eachLabel.textContent = list.length > 1 ? '逐个下载（' + list.length + '）' : '逐个下载';
+    }
     if (clearSelBtn) clearSelBtn.disabled = list.length === 0;
   }
 
@@ -507,6 +529,11 @@
       if (downloadBusy) return;
       var list = selectedKeys();
       if (!list.length) return;
+      if (list.length === 1) {
+        directDownload(list[0]);
+        UI.toast('开始下载：' + (files[list[0]].name || list[0]));
+        return;
+      }
       downloadBusy = true;
       var original = downloadSelBtn.innerHTML;
       downloadSelBtn.disabled = true;
@@ -522,6 +549,16 @@
         downloadBusy = false;
         downloadSelBtn.innerHTML = original;
         updateBulk();
+      });
+    });
+  }
+  if (downloadEachBtn) {
+    downloadEachBtn.addEventListener('click', function () {
+      var list = selectedKeys();
+      if (!list.length) return;
+      UI.toast('开始逐个下载 ' + list.length + ' 个文件' + (list.length > 1 ? '（若浏览器询问，请允许下载多个文件）' : ''));
+      list.forEach(function (k, i) {
+        setTimeout(function () { directDownload(k); }, i * 260);
       });
     });
   }
