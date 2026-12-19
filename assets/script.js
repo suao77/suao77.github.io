@@ -51,6 +51,24 @@
     }
   }
 
+  /* hidden admin entry: double-click / double-tap the home avatar */
+  var avatarEl = document.querySelector('.avatar-shell .avatar');
+  if (avatarEl) {
+    var openAdmin = function () {
+      window.location.href = 'admin.html';
+    };
+    avatarEl.addEventListener('dblclick', function (e) {
+      e.preventDefault();
+      openAdmin();
+    });
+    var lastTap = 0;
+    avatarEl.addEventListener('touchend', function () {
+      var now = Date.now();
+      if (now - lastTap < 350) openAdmin();
+      lastTap = now;
+    }, { passive: true });
+  }
+
   /* cursor spotlight on portal cards */
   document.querySelectorAll('.portal-card').forEach(function (card) {
     card.addEventListener('pointermove', function (ev) {
