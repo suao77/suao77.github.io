@@ -224,14 +224,12 @@
       size: new Blob([content]).size
     };
   }
-  function rebuildTree(filesMap, type, rootName) {
+  function rebuildTree(filesMap, type, rootName, folders) {
     var root = { type: 'dir', name: rootName, path: '', children: [] };
-    Object.keys(filesMap).sort().forEach(function (key) {
-      var segs = key.split('/').filter(Boolean);
-      var dirs = segs.slice(0, -1);
+    function ensureDir(path) {
       var cur = root;
       var acc = '';
-      dirs.forEach(function (name) {
+      normalizeFolderPath(path).split('/').filter(Boolean).forEach(function (name) {
         acc = acc ? acc + '/' + name : name;
         var found = null;
         for (var i = 0; i < cur.children.length; i++) {
@@ -243,9 +241,14 @@
         }
         cur = found;
       });
+      return cur;
+    }
+    Object.keys(filesMap).sort().forEach(function (key) {
       var f = filesMap[key] || {};
-      cur.children.push({ type: 'file', name: f.name || baseName(key), title: f.title || stripExt(baseName(key)), path: key });
+      var dir = ensureDir(dirName(key));
+      dir.children.push({ type: 'file', name: f.name || baseName(key), title: f.title || stripExt(baseName(key)), path: key });
     });
+    (folders || []).forEach(function (p) { if (normalizeFolderPath(p)) ensureDir(p); });
     (function sortNode(node) {
       if (!node.children) return;
       node.children.sort(function (a, b) {
@@ -272,6 +275,82 @@
   }
   function normalizeResourceFolder(raw) {
     return String(raw || '').replace(/\\/g, '/').split('/').map(trim).filter(function (s) { return s && s !== '.' && s !== '..' && s.indexOf('\0') < 0; }).join('/');
+  }
+  function normalizeFolderPath(raw) { return normalizeResourceFolder(raw); }
+  function cleanFolderList(list) {
+    var out = [];
+    function add(p) {
+      p = normalizeFolderPath(p);
+      if (!p) return;
+      var acc = '';
+      p.split('/').forEach(function (s) {
+        acc = acc ? acc + '/' + s : s;
+        if (out.indexOf(acc) < 0) out.push(acc);
+      });
+    }
+    (list || []).forEach(add);
+    return out.sort(function (a, b) { return a.localeCompare(b, 'zh-Hans-CN', { numeric: true, sensitivity: 'base' }); });
+  }
+  function foldersOf(data) {
+    if (!Array.isArray(data.folders)) {
+      var arr = [];
+      (function walk(node) {
+        if (!node || node.type !== 'dir') return;
+        if (node.path) arr.push(node.path);
+        (node.children || []).forEach(walk);
+      })(data.tree);
+      data.folders = cleanFolderList(arr);
+    } else {
+      data.folders = cleanFolderList(data.folders);
+    }
+    return data.folders;
+  }
+  function finalizeData(data, type) {
+    var files = data.files || {};
+    var dirs = (data.folders || []).slice();
+    Object.keys(files).forEach(function (k) {
+      var d = dirName(k);
+      if (d) dirs.push(d);
+    });
+    data.folders = cleanFolderList(dirs);
+    data.generatedAt = new Date().toISOString();
+    if (type === 'notes') {
+      data.rootName = data.rootName || '学习笔记';
+      data.noteCount = Object.keys(files).length;
+    } else if (type === 'resources') {
+      data.rootName = data.rootName || '资源';
+    }
+    data.tree = rebuildTree(files, type, data.rootName, data.folders);
+    return data;
+  }
+  function loadDataFile(kind) {
+    var path = kind === 'notes' ? 'assets/data/notes.js' : 'assets/data/resources.js';
+    var globalName = kind === 'notes' ? 'SITE_NOTES' : 'SITE_RESOURCES';
+    return getRemoteFile(path).then(function (f) {
+      var data = parseDataJs(f.content, globalName);
+      data.files = data.files || {};
+      foldersOf(data);
+      return { data: data, sha: f.sha };
+    });
+  }
+  function saveDataFile(kind, data, message) {
+    if (kind === 'notes') return saveRemoteFile('assets/data/notes.js', serializeNotes(data), message || 'Update notes data');
+    return saveRemoteFile('assets/data/resources.js', serializeResources(data), message || 'Update resources data');
+  }
+  function getRemoteBytes(path) {
+    return ghRequest('GET', contentsPath(path) + '?ref=' + encodeURIComponent(BRANCH) + '&t=' + Date.now()).then(function (d) {
+      return ghRequest('GET', '/repos/' + OWNER + '/' + REPO + '/git/blobs/' + d.sha);
+    }).then(function (b) {
+      if (b.encoding === 'base64') return base64ToBytes(b.content || '');
+      return base64ToBytes(String(b.content || ''));
+    });
+  }
+  function keysUnderFolder(filesMap, folder) {
+    folder = normalizeFolderPath(folder);
+    return Object.keys(filesMap || {}).filter(function (k) {
+      var d = dirName(k);
+      return d === folder || d.indexOf(folder + '/') === 0;
+    });
   }
   function currentHashDir() {
     var raw = location.hash.replace(/^#\/?/, '');
@@ -619,13 +698,11 @@
       chain = getRemoteFile('assets/data/notes.js').then(function (file) {
         var data = parseDataJs(file.content, 'SITE_NOTES');
         data.files = data.files || {};
+        foldersOf(data);
         if (editor.key !== path && data.files[path]) throw new Error('已经存在同名笔记：' + path);
         if (editor.key && editor.key !== path) delete data.files[editor.key];
         data.files[path] = buildNoteRecord(path, content);
-        data.rootName = data.rootName || '学习笔记';
-        data.generatedAt = new Date().toISOString();
-        data.noteCount = Object.keys(data.files).length;
-        data.tree = rebuildTree(data.files, 'notes', data.rootName);
+        finalizeData(data, 'notes');
         return saveRemoteFile('assets/data/notes.js', serializeNotes(data), (editor.key ? 'Update note ' : 'Add note ') + path);
       });
     } else {
@@ -656,11 +733,9 @@
     return getRemoteFile('assets/data/notes.js').then(function (file) {
       var data = parseDataJs(file.content, 'SITE_NOTES');
       data.files = data.files || {};
+      foldersOf(data);
       keys.forEach(function (k) { delete data.files[k]; });
-      data.rootName = data.rootName || '学习笔记';
-      data.generatedAt = new Date().toISOString();
-      data.noteCount = Object.keys(data.files).length;
-      data.tree = rebuildTree(data.files, 'notes', data.rootName);
+      finalizeData(data, 'notes');
       return saveRemoteFile('assets/data/notes.js', serializeNotes(data), 'Delete notes: ' + keys.join(', '));
     }).then(function () {
       UI.toast('已删除 ' + keys.length + ' 篇笔记，正在刷新…');
@@ -738,6 +813,7 @@
       return getRemoteFile('assets/data/resources.js').then(function (f) {
         var data = parseDataJs(f.content, 'SITE_RESOURCES');
         data.files = data.files || {};
+        foldersOf(data);
         uploaded.forEach(function (it) {
           data.files[it.key] = {
             name: it.name,
@@ -748,9 +824,7 @@
             url: 'resources/' + encodePath(it.key)
           };
         });
-        data.rootName = data.rootName || '资源';
-        data.generatedAt = new Date().toISOString();
-        data.tree = rebuildTree(data.files, 'resources', data.rootName);
+        finalizeData(data, 'resources');
         return saveRemoteFile('assets/data/resources.js', serializeResources(data), 'Update resources data');
       });
     }).then(function () {
@@ -776,6 +850,7 @@
     getRemoteFile('assets/data/resources.js').then(function (f) {
       var data = parseDataJs(f.content, 'SITE_RESOURCES');
       data.files = data.files || {};
+      foldersOf(data);
       var chain = Promise.resolve();
       keys.forEach(function (k) {
         chain = chain.then(function () {
@@ -787,9 +862,7 @@
       });
       return chain.then(function () {
         keys.forEach(function (k) { delete data.files[k]; });
-        data.rootName = data.rootName || '资源';
-        data.generatedAt = new Date().toISOString();
-        data.tree = rebuildTree(data.files, 'resources', data.rootName);
+        finalizeData(data, 'resources');
         return saveRemoteFile('assets/data/resources.js', serializeResources(data), 'Delete resources: ' + keys.join(', '));
       });
     }).then(function () {
@@ -797,6 +870,310 @@
       setTimeout(function () { reloadFresh(); }, 700);
     }).catch(function (err) {
       UI.toast('删除失败：' + (err && err.message ? err.message : err));
+    }).then(function () { state.busy = false; });
+  }
+
+  /* ---------------- folder & move operations ---------------- */
+  function askFolder(title, def) {
+    var raw = window.prompt(title, def == null ? '' : def);
+    if (raw === null) return null;
+    return normalizeFolderPath(raw);
+  }
+  function createFolder(kind) {
+    if (!state.active) { showLogin(); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    var cur = currentHashDir();
+    var folder = askFolder('新建文件夹路径（用 / 分层，例如 数学/导数）', cur ? cur + '/' : '');
+    if (folder === null) return;
+    if (!folder) { UI.toast('文件夹名不能为空'); return; }
+    state.busy = true;
+    loadDataFile(kind).then(function (pair) {
+      var data = pair.data;
+      if (data.folders.indexOf(folder) >= 0) { UI.toast('文件夹已存在：' + folder); return; }
+      data.folders = cleanFolderList(data.folders.concat([folder]));
+      finalizeData(data, kind);
+      return saveDataFile(kind, data, 'Create folder ' + folder).then(function () {
+        UI.toast('已创建文件夹「' + folder + '」，正在刷新…');
+        setTimeout(function () { reloadFresh(); }, 700);
+      });
+    }).catch(function (err) {
+      UI.toast('创建文件夹失败：' + (err && err.message ? err.message : err));
+    }).then(function () { state.busy = false; });
+  }
+
+  function applyNotePlan(data, plan, opts) {
+    opts = opts || {};
+    var moving = {};
+    plan.forEach(function (p) { moving[p.old] = true; });
+    var seen = {};
+    plan.forEach(function (p) {
+      if (p.old === p.new) return;
+      if (seen[p.new] || (data.files[p.new] && !moving[p.new])) {
+        throw new Error('目标位置已存在同名笔记：' + p.new);
+      }
+      seen[p.new] = true;
+    });
+    var changed = false;
+    plan.forEach(function (p) {
+      if (p.old === p.new) return;
+      var rec = data.files[p.old];
+      if (!rec) return;
+      delete data.files[p.old];
+      var nd = dirName(p.new);
+      rec.dir = nd;
+      rec.name = baseName(p.new);
+      rec.title = stripExt(rec.name);
+      data.files[p.new] = rec;
+      changed = true;
+    });
+    if (opts.forbidFolder && data.folders.indexOf(opts.forbidFolder) >= 0) {
+      throw new Error('目标文件夹已存在：' + opts.forbidFolder);
+    }
+    if (opts.folderTransform) data.folders = data.folders.map(opts.folderTransform).filter(Boolean);
+    if (opts.targetFolder) data.folders = cleanFolderList(data.folders.concat([opts.targetFolder]));
+    if (opts.addFolders) data.folders = cleanFolderList(data.folders.concat(opts.addFolders));
+    if (opts.removeFolders) {
+      data.folders = data.folders.filter(function (f) {
+        return !opts.removeFolders.some(function (r) { return f === r || f.indexOf(r + '/') === 0; });
+      });
+    }
+    if (!changed && !opts.forceSave) { UI.toast('位置没有变化'); return Promise.resolve(false); }
+    finalizeData(data, 'notes');
+    return saveRemoteFile('assets/data/notes.js', serializeNotes(data), opts.message || 'Move notes').then(function () {
+      UI.toast(opts.toast || '已完成，正在刷新…');
+      setTimeout(function () { reloadFresh(opts.next || undefined); }, 700);
+      return true;
+    });
+  }
+  function runNotePlan(plan, opts) {
+    if (!state.active) { showLogin(); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    state.busy = true;
+    loadDataFile('notes').then(function (pair) {
+      return applyNotePlan(pair.data, plan, opts);
+    }).catch(function (err) {
+      UI.toast('操作失败：' + (err && err.message ? err.message : err));
+    }).then(function () { state.busy = false; });
+  }
+  function moveSelectedNotes() {
+    if (!state.active) { showLogin(); return; }
+    var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
+    var keys = Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
+    if (!keys.length) { UI.toast('请先勾选要移动的笔记'); return; }
+    var target = askFolder('把选中的 ' + keys.length + ' 篇笔记移动到哪个文件夹？（留空 = 根目录）', currentHashDir());
+    if (target === null) return;
+    var plan = keys.map(function (k) {
+      return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
+    });
+    runNotePlan(plan, {
+      targetFolder: target,
+      message: 'Move notes to ' + (target || '/'),
+      toast: '已移动 ' + plan.length + ' 篇笔记，正在刷新…'
+    });
+  }
+  function renameCurrentNotesFolder() {
+    if (!state.active) { showLogin(); return; }
+    var folder = currentHashDir();
+    if (!folder) { UI.toast('请先进入要重命名的文件夹'); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    var raw = window.prompt('把文件夹「' + folder + '」重命名为（可用 / 改成别的路径）', folder);
+    if (raw === null) return;
+    var newFolder = normalizeFolderPath(raw);
+    if (!newFolder) { UI.toast('文件夹名不能为空'); return; }
+    if (newFolder === folder) return;
+    state.busy = true;
+    loadDataFile('notes').then(function (pair) {
+      var data = pair.data;
+      if (data.folders.indexOf(newFolder) >= 0) throw new Error('目标文件夹已存在：' + newFolder);
+      var keys = keysUnderFolder(data.files, folder);
+      var plan = keys.map(function (k) {
+        return { old: k, new: newFolder + k.slice(folder.length) };
+      });
+      return applyNotePlan(data, plan, {
+        folderTransform: function (f) {
+          return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
+        },
+        targetFolder: newFolder,
+        forceSave: true,
+        message: 'Rename folder ' + folder + ' -> ' + newFolder,
+        toast: '已重命名文件夹，正在刷新…',
+        next: 'notes.html#/' + encodePath(newFolder)
+      });
+    }).catch(function (err) {
+      UI.toast('重命名失败：' + (err && err.message ? err.message : err));
+    }).then(function () { state.busy = false; });
+  }
+  function deleteCurrentNotesFolder() {
+    if (!state.active) { showLogin(); return; }
+    var folder = currentHashDir();
+    if (!folder) { UI.toast('请先进入要删除的文件夹'); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    state.busy = true;
+    loadDataFile('notes').then(function (pair) {
+      var data = pair.data;
+      var keys = keysUnderFolder(data.files, folder);
+      if (!window.confirm('确定删除文件夹「' + folder + '」' + (keys.length ? '及其中的 ' + keys.length + ' 篇笔记' : '（空文件夹）') + '吗？操作会直接发布到线上。')) return null;
+      keys.forEach(function (k) { delete data.files[k]; });
+      data.folders = data.folders.filter(function (f) { return f !== folder && f.indexOf(folder + '/') !== 0; });
+      finalizeData(data, 'notes');
+      return saveRemoteFile('assets/data/notes.js', serializeNotes(data), 'Delete folder ' + folder).then(function () {
+        UI.toast('已删除文件夹「' + folder + '」，正在刷新…');
+        setTimeout(function () { reloadFresh('notes.html'); }, 700);
+      });
+    }).catch(function (err) {
+      UI.toast('删除文件夹失败：' + (err && err.message ? err.message : err));
+    }).then(function () { state.busy = false; });
+  }
+
+  function applyResourceMove(plan, opts) {
+    opts = opts || {};
+    if (!state.active) { showLogin(); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    state.busy = true;
+    loadDataFile('resources').then(function (pair) {
+      var data = pair.data;
+      if (opts.renameFrom && opts.renameTo) {
+        plan = keysUnderFolder(data.files, opts.renameFrom).map(function (k) {
+          return { old: k, new: opts.renameTo + k.slice(opts.renameFrom.length) };
+        });
+        if (data.folders.indexOf(opts.renameTo) >= 0) throw new Error('目标文件夹已存在：' + opts.renameTo);
+      }
+      var moving = {};
+      plan.forEach(function (p) { moving[p.old] = true; });
+      var seen = {};
+      plan.forEach(function (p) {
+        if (p.old === p.new) return;
+        if (seen[p.new] || (data.files[p.new] && !moving[p.new])) {
+          throw new Error('目标位置已存在同名文件：' + p.new);
+        }
+        seen[p.new] = true;
+      });
+      if (opts.forbidFolder && data.folders.indexOf(opts.forbidFolder) >= 0) {
+        throw new Error('目标文件夹已存在：' + opts.forbidFolder);
+      }
+      var changes = plan.filter(function (p) { return p.old !== p.new && data.files[p.old]; });
+      var chain = Promise.resolve();
+      changes.forEach(function (p) {
+        chain = chain.then(function () {
+          return getRemoteBytes('resources/' + p.old).then(function (bytes) { p.bytes = bytes; });
+        });
+      });
+      return chain.then(function () {
+        var upload = Promise.resolve();
+        changes.forEach(function (p) {
+          upload = upload.then(function () {
+            return uploadBinaryFile('resources/' + p.new, p.bytes, 'Move resource ' + p.old + ' -> ' + p.new);
+          });
+        });
+        return upload;
+      }).then(function () {
+        var del = Promise.resolve();
+        changes.forEach(function (p) {
+          del = del.then(function () {
+            return deleteRemoteFile('resources/' + p.old, 'Delete moved resource ' + p.old).catch(function (err) {
+              if (err && err.status === 404) return null;
+              throw err;
+            });
+          });
+        });
+        return del;
+      }).then(function () {
+        changes.forEach(function (p) {
+          var rec = data.files[p.old];
+          if (!rec) return;
+          delete data.files[p.old];
+          rec.dir = dirName(p.new);
+          rec.name = baseName(p.new);
+          rec.url = 'resources/' + encodePath(p.new);
+          data.files[p.new] = rec;
+        });
+        if (opts.folderTransform) data.folders = data.folders.map(opts.folderTransform).filter(Boolean);
+        if (opts.targetFolder) data.folders = cleanFolderList(data.folders.concat([opts.targetFolder]));
+        if (opts.removeFolders) {
+          data.folders = data.folders.filter(function (f) {
+            return !opts.removeFolders.some(function (r) { return f === r || f.indexOf(r + '/') === 0; });
+          });
+        }
+        if (!changes.length && !opts.forceSave) { UI.toast('位置没有变化'); return; }
+        finalizeData(data, 'resources');
+        return saveRemoteFile('assets/data/resources.js', serializeResources(data), opts.message || 'Move resources').then(function () {
+          UI.toast(opts.toast || '已完成，正在刷新…');
+          setTimeout(function () { reloadFresh(opts.next || undefined); }, 700);
+        });
+      });
+    }).catch(function (err) {
+      UI.toast('操作失败：' + (err && err.message ? err.message : err));
+    }).then(function () { state.busy = false; });
+  }
+  function moveSelectedResources() {
+    if (!state.active) { showLogin(); return; }
+    var api = window.SiteResourcesAdmin;
+    if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return; }
+    var keys = api.selectedKeys();
+    if (!keys.length) { UI.toast('请先勾选要移动的资源'); return; }
+    var target = askFolder('把选中的 ' + keys.length + ' 个资源移动到哪个文件夹？（留空 = 根目录）', currentHashDir());
+    if (target === null) return;
+    var plan = keys.map(function (k) {
+      return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
+    });
+    applyResourceMove(plan, {
+      targetFolder: target,
+      message: 'Move resources to ' + (target || '/'),
+      toast: '已移动 ' + plan.length + ' 个资源，正在刷新…'
+    });
+  }
+  function renameCurrentResourcesFolder() {
+    if (!state.active) { showLogin(); return; }
+    var folder = currentHashDir();
+    if (!folder) { UI.toast('请先进入要重命名的文件夹'); return; }
+    var raw = window.prompt('把文件夹「' + folder + '」重命名为（可用 / 改成别的路径）', folder);
+    if (raw === null) return;
+    var newFolder = normalizeFolderPath(raw);
+    if (!newFolder) { UI.toast('文件夹名不能为空'); return; }
+    if (newFolder === folder) return;
+    applyResourceMove([], {
+      renameFrom: folder,
+      renameTo: newFolder,
+      folderTransform: function (f) {
+        return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
+      },
+      targetFolder: newFolder,
+      forceSave: true,
+      message: 'Rename folder ' + folder + ' -> ' + newFolder,
+      toast: '已重命名文件夹，正在刷新…',
+      next: 'resources.html#/' + encodePath(newFolder)
+    });
+  }
+  function deleteCurrentResourcesFolder() {
+    if (!state.active) { showLogin(); return; }
+    var folder = currentHashDir();
+    if (!folder) { UI.toast('请先进入要删除的文件夹'); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    state.busy = true;
+    loadDataFile('resources').then(function (pair) {
+      var data = pair.data;
+      var keys = keysUnderFolder(data.files, folder);
+      if (!window.confirm('确定删除文件夹「' + folder + '」' + (keys.length ? '及其中的 ' + keys.length + ' 个资源文件' : '（空文件夹）') + '吗？操作会直接发布到线上。')) return null;
+      var chain = Promise.resolve();
+      keys.forEach(function (k) {
+        chain = chain.then(function () {
+          return deleteRemoteFile('resources/' + k, 'Delete resource ' + k).catch(function (err) {
+            if (err && err.status === 404) return null;
+            throw err;
+          });
+        });
+      });
+      return chain.then(function () {
+        keys.forEach(function (k) { delete data.files[k]; });
+        data.folders = data.folders.filter(function (f) { return f !== folder && f.indexOf(folder + '/') !== 0; });
+        finalizeData(data, 'resources');
+        return saveRemoteFile('assets/data/resources.js', serializeResources(data), 'Delete folder ' + folder).then(function () {
+          UI.toast('已删除文件夹「' + folder + '」，正在刷新…');
+          setTimeout(function () { reloadFresh('resources.html'); }, 700);
+        });
+      });
+    }).catch(function (err) {
+      UI.toast('删除文件夹失败：' + (err && err.message ? err.message : err));
     }).then(function () { state.busy = false; });
   }
 
@@ -851,11 +1228,23 @@
       if (!toolbar) return;
       addAdminBar(toolbar,
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-new-note><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建笔记</button>' +
+        '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
+        '<button class="sa-btn" type="button" data-admin-move-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动到…</button>' +
+        '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名当前文件夹</button>' +
+        '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除当前文件夹</button>' +
         '<button class="sa-btn" type="button" data-admin-select-all><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-check"></use></svg>全选当前页</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除选中</button>',
         function (bar) {
           var newBtn = bar.querySelector('[data-admin-new-note]');
           if (newBtn) newBtn.addEventListener('click', openNewNoteEditor);
+          var nfBtn = bar.querySelector('[data-admin-new-folder]');
+          if (nfBtn) nfBtn.addEventListener('click', function () { createFolder('notes'); });
+          var mvBtn = bar.querySelector('[data-admin-move-notes]');
+          if (mvBtn) mvBtn.addEventListener('click', moveSelectedNotes);
+          var rnBtn = bar.querySelector('[data-admin-rename-folder]');
+          if (rnBtn) rnBtn.addEventListener('click', renameCurrentNotesFolder);
+          var dfBtn = bar.querySelector('[data-admin-delete-folder]');
+          if (dfBtn) dfBtn.addEventListener('click', deleteCurrentNotesFolder);
           var selBtn = bar.querySelector('[data-admin-select-all]');
           if (selBtn) selBtn.addEventListener('click', function () {
             var boxes = document.querySelectorAll('#notesMain input[data-sa-check]');
@@ -881,10 +1270,22 @@
       if (!rtoolbar) return;
       addAdminBar(rtoolbar,
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-upload><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-upload"></use></svg>上传文件</button>' +
+        '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
+        '<button class="sa-btn" type="button" data-admin-move-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动到…</button>' +
+        '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名当前文件夹</button>' +
+        '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除当前文件夹</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除选中</button>',
         function (bar) {
           var up = bar.querySelector('[data-admin-upload]');
           if (up) up.addEventListener('click', openUpload);
+          var nfBtn = bar.querySelector('[data-admin-new-folder]');
+          if (nfBtn) nfBtn.addEventListener('click', function () { createFolder('resources'); });
+          var mvBtn = bar.querySelector('[data-admin-move-res]');
+          if (mvBtn) mvBtn.addEventListener('click', moveSelectedResources);
+          var rnBtn = bar.querySelector('[data-admin-rename-folder]');
+          if (rnBtn) rnBtn.addEventListener('click', renameCurrentResourcesFolder);
+          var dfBtn = bar.querySelector('[data-admin-delete-folder]');
+          if (dfBtn) dfBtn.addEventListener('click', deleteCurrentResourcesFolder);
           var del = bar.querySelector('[data-admin-delete-res]');
           if (del) del.addEventListener('click', deleteSelectedResources);
         });

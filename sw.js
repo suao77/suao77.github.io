@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — instant navigation on slow networks */
 'use strict';
 
-const VERSION = 'suao77-v1';
+const VERSION = 'suao77-v2';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 const SCOPE = self.registration.scope;
@@ -13,7 +13,7 @@ const CORE_ASSETS = [
   'assets/style.css?v=7',
   'assets/script.js?v=3',
   'assets/admin-config.js',
-  'assets/admin.js?v=2',
+  'assets/admin.js?v=3',
   'assets/icons.svg',
   'assets/favicon.png',
   'assets/avatar.webp',
