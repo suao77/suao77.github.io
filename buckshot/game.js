@@ -1,23 +1,41 @@
 'use strict';
 (function () {
-  var MAX_HP = 4;
-  var START_HP = 3;
+  /* Three acts from the original game. Each entry: starting HP, items per shell batch, and [live, blank] per batch. */
+  var STAGES = [
+    { num: 1, maxHp: 2, itemCount: 0, batches: [[1, 2], [3, 2]] },
+    { num: 2, maxHp: 4, itemCount: 2, batches: [[1, 1], [2, 2], [3, 2], [3, 3], [5, 2]] },
+    { num: 3, maxHp: 6, itemCount: 4, batches: [[1, 2], [4, 4], [3, 2], [4, 2]] }
+  ];
   var ITEMS = {
-    magnifier: { name: '放大镜', icon: '🔍', desc: '查看当前弹壳是实弹还是空包' },
-    cigarette: { name: '香烟', icon: '🚬', desc: '恢复 1 点生命（不超过上限）' },
-    saw: { name: '手锯', icon: '🪚', desc: '下一发实弹伤害 ×2' },
-    beer: { name: '啤酒', icon: '🍺', desc: '退出当前弹壳，让下一发顶上' },
-    handcuffs: { name: '手铐', icon: '⛓️', desc: '让庄家跳过下一回合' },
-    inverter: { name: '逆转器', icon: '🔄', desc: '反转当前弹壳的类型' }
+    'magnifying glass': { name: '放大镜', icon: '🔍', desc: '查看当前弹壳是实弹还是空包' },
+    'cigarettes': { name: '香烟', icon: '🚬', desc: '恢复 1 点生命（不超过上限）' },
+    'beer': { name: '啤酒', icon: '🍺', desc: '退出当前弹壳并看到它的类型' },
+    'handcuffs': { name: '手铐', icon: '⛓️', desc: '让对手跳过一次回合' },
+    'handsaw': { name: '手锯', icon: '🪚', desc: '下一发实弹伤害 ×2' },
+    'inverter': { name: '逆转器', icon: '🔄', desc: '反转当前弹壳的类型' },
+    'burner phone': { name: '一次性手机', icon: '📱', desc: '查看后面某一发弹壳' },
+    'expired medicine': { name: '过期药', icon: '💊', desc: '50% 恢复 2 点生命，50% 失去 1 点生命' },
+    'adrenaline': { name: '肾上腺素', icon: '💉', desc: '偷取庄家一件道具并立刻使用' }
   };
   var ITEM_KEYS = Object.keys(ITEMS);
 
   var els = {
     startOverlay: document.getElementById('startOverlay'),
     endOverlay: document.getElementById('endOverlay'),
+    roundOverlay: document.getElementById('roundOverlay'),
     startBtn: document.getElementById('startBtn'),
     restartBtn: document.getElementById('restartBtn'),
     endRestartBtn: document.getElementById('endRestartBtn'),
+    roundStartBtn: document.getElementById('roundStartBtn'),
+    roundKicker: document.getElementById('roundKicker'),
+    roundTitle: document.getElementById('roundTitle'),
+    introDealerHealth: document.getElementById('introDealerHealth'),
+    introPlayerHealth: document.getElementById('introPlayerHealth'),
+    introDealerNum: document.getElementById('introDealerNum'),
+    introPlayerNum: document.getElementById('introPlayerNum'),
+    introShells: document.getElementById('introShells'),
+    introAmmo: document.getElementById('introAmmo'),
+    introNote: document.getElementById('introNote'),
     endTitle: document.getElementById('endTitle'),
     endText: document.getElementById('endText'),
     endKicker: document.getElementById('endKicker'),
@@ -38,19 +56,10 @@
   };
 
   var state = null;
+  var pendingBatch = null;
+  var dealerCtx = null;
   var busy = false;
   var audioCtx = null;
-
-  function makeState() {
-    return {
-      started: true, over: false, playerTurn: true,
-      playerHp: START_HP, dealerHp: START_HP,
-      playerItems: [], dealerItems: [],
-      shells: [], round: 0,
-      playerKnows: false, dealerKnows: false,
-      sawActive: false, skipDealer: false, skipPlayer: false
-    };
-  }
 
   function sleep(fn, ms) { return setTimeout(fn, ms); }
   function shuffle(arr) {
@@ -60,12 +69,25 @@
     }
     return arr;
   }
+  function makeState() {
+    return {
+      started: true, over: false, phase: 'idle',
+      stageIndex: 0, batchIndex: 0, stageMaxHp: 2,
+      playerHp: 0, dealerHp: 0,
+      playerItems: [], dealerItems: [],
+      shells: [], playerKnown: [], phoneHint: null,
+      sawActive: false,
+      playerCuffed: false, dealerCuffed: false,
+      playerAboutToBreakFree: false, dealerAboutToBreakFree: false,
+      playerTurn: true
+    };
+  }
   function countLive() { return state.shells.filter(function (x) { return !!x; }).length; }
   function addLog(text) {
     var p = document.createElement('p');
     p.textContent = text;
     els.log.insertBefore(p, els.log.firstChild);
-    while (els.log.children.length > 24) els.log.removeChild(els.log.lastChild);
+    while (els.log.children.length > 30) els.log.removeChild(els.log.lastChild);
   }
   function setMsg(text) {
     els.tableMsg.textContent = text;
@@ -140,36 +162,50 @@
     }
   }
 
-  function hearts(hp) {
+  function hearts(hp, maxHp) {
     var html = '';
-    for (var i = 0; i < MAX_HP; i++) html += '<span class="heart' + (i < hp ? '' : ' empty') + '"></span>';
+    for (var i = 0; i < maxHp; i++) html += '<span class="heart' + (i < hp ? '' : ' empty') + '"></span>';
     return html;
   }
-  function itemSlot(key, isButton, extra) {
+  function itemSlot(key, isButton, index) {
     var it = ITEMS[key] || { name: key, icon: '?', desc: '' };
     var tag = isButton ? 'button' : 'div';
-    var attrs = isButton ? ' type="button" data-item-index="' + extra + '"' : '';
+    var attrs = isButton ? ' type="button" data-item-index="' + index + '"' : '';
     return '<' + tag + ' class="item-slot"' + attrs + ' title="' + it.desc + '">' +
       '<span class="icon">' + it.icon + '</span><span class="nm">' + it.name + '</span></' + tag + '>';
   }
+  function currentStage() { return STAGES[state ? state.stageIndex : 0]; }
   function render() {
     if (!state) return;
-    els.playerHealth.innerHTML = hearts(state.playerHp);
-    els.dealerHealth.innerHTML = hearts(state.dealerHp);
-    els.dealerItems.innerHTML = state.dealerItems.map(function (k) { return itemSlot(k, false); }).join('');
+    var stage = currentStage();
+    var maxHp = state.stageMaxHp || stage.maxHp;
+    els.playerHealth.innerHTML = hearts(state.playerHp, maxHp);
+    els.dealerHealth.innerHTML = hearts(state.dealerHp, maxHp);
+    els.dealerItems.innerHTML = state.dealerItems.length
+      ? state.dealerItems.map(function (k) { return itemSlot(k, false); }).join('')
+      : '<div class="item-slot" style="opacity:.35;pointer-events:none"><span class="nm">无道具</span></div>';
+    var emptyText = stage.itemCount === 0 ? '第一轮没有道具' : (state.playerItems.length ? '' : '暂无道具');
     els.itemBar.innerHTML = state.playerItems.length
       ? state.playerItems.map(function (k, i) { return itemSlot(k, true, i); }).join('')
-      : '<div class="item-slot" style="opacity:.4;pointer-events:none"><span class="icon">·</span><span class="nm">暂无道具</span></div>';
-    var total = state.shells.length;
-    var live = countLive();
+      : '<div class="item-slot" style="opacity:.45;pointer-events:none"><span class="nm">' + emptyText + '</span></div>';
+    var total, live;
+    if (state.phase === 'intro' && pendingBatch) {
+      total = pendingBatch.live + pendingBatch.blank; live = pendingBatch.live;
+    } else {
+      total = state.shells.length; live = countLive();
+    }
     els.shellCounter.innerHTML = '弹仓 <b>' + total + '</b> 发 · 实弹 <b class="live">' + live + '</b> · 空包 <b class="blank">' + (total - live) + '</b>';
-    els.roundLabel.textContent = '第 ' + state.round + ' 轮';
+    els.roundLabel.textContent = '第 ' + stage.num + ' 轮 · 第 ' + (state.batchIndex + 1) + ' / ' + stage.batches.length + ' 回合';
     var tips = [];
-    if (state.playerKnows && total) tips.push('你看到当前弹壳：' + (state.shells[0] ? '实弹' : '空包'));
+    if (state.phase !== 'intro' && state.shells.length) {
+      if (state.playerKnown[0]) tips.push('你看到当前弹壳：' + (state.shells[0] ? '实弹' : '空包'));
+      if (state.phoneHint && state.phoneHint.index >= 1) tips.push('一次性手机：第 ' + (state.phoneHint.index + 1) + ' 发是' + state.phoneHint.type);
+    }
     if (state.sawActive) tips.push('手锯生效：下一发伤害 ×2');
-    if (state.skipDealer) tips.push('庄家被手铐锁住');
+    if (state.dealerCuffed) tips.push('庄家被手铐锁住');
+    if (state.playerCuffed) tips.push('你被手铐锁住');
     els.knowLine.textContent = tips.join(' · ');
-    var disabled = !state.started || busy || !state.playerTurn || state.over;
+    var disabled = !state || state.phase !== 'player' || busy || !state.playerTurn || state.over;
     els.btnSelf.disabled = disabled;
     els.btnDealer.disabled = disabled;
     Array.prototype.forEach.call(els.itemBar.querySelectorAll('button[data-item-index]'), function (b) {
@@ -184,69 +220,180 @@
       if (state.dealerItems.length < 8) state.dealerItems.push(randomItem());
     }
   }
-  function newBatch(first) {
-    state.round = first ? 1 : state.round + 1;
-    var total = Math.max(2, Math.min(8, state.playerHp + state.dealerHp));
-    var live = Math.max(1, Math.min(total - 1, Math.ceil(total / 2)));
-    var arr = [];
-    for (var i = 0; i < live; i++) arr.push(true);
-    for (var j = live; j < total; j++) arr.push(false);
-    state.shells = shuffle(arr);
-    state.playerKnows = false;
-    state.dealerKnows = false;
-    state.sawActive = false;
-    if (first) { giveItems(2); } else { giveItems(2); }
-    sfx('rack');
-    addLog('新弹仓：' + total + ' 发（实弹 ' + live + '，空包 ' + (total - live) + '）。');
-    setMsg('弹仓重新装填：' + live + ' 发实弹、' + (total - live) + ' 发空包。');
-    render();
-  }
 
-  function canAct() {
-    return state && state.started && !state.over && !busy && state.playerTurn;
+  function renderRoundIntro() {
+    var stage = currentStage();
+    var batch = stage.batches[state.batchIndex];
+    els.roundKicker.textContent = 'ROUND ' + stage.num + ' · BATCH ' + (state.batchIndex + 1);
+    els.roundTitle.textContent = '第 ' + stage.num + ' 轮 · 第 ' + (state.batchIndex + 1) + ' / ' + stage.batches.length + ' 回合';
+    els.introDealerHealth.innerHTML = hearts(state.dealerHp, stage.maxHp);
+    els.introPlayerHealth.innerHTML = hearts(state.playerHp, stage.maxHp);
+    els.introDealerNum.textContent = state.dealerHp + ' / ' + stage.maxHp;
+    els.introPlayerNum.textContent = state.playerHp + ' / ' + stage.maxHp;
+    var html = '';
+    for (var i = 0; i < batch[0]; i++) html += '<span class="shell live"></span>';
+    for (var j = 0; j < batch[1]; j++) html += '<span class="shell blank"></span>';
+    els.introShells.innerHTML = html;
+    els.introAmmo.innerHTML = '实弹 <b class="live">' + batch[0] + ' 发</b> · 空包 <b class="blank">' + batch[1] + ' 发</b> · 共 ' + (batch[0] + batch[1]) + ' 发（顺序随机）';
+    var note = stage.itemCount > 0
+      ? '本回合双方各获得 ' + stage.itemCount + ' 件新道具'
+      : '第一轮双方都没有道具';
+    if (state.batchIndex === 0) note = '第 ' + stage.num + ' 轮开始 · ' + note;
+    else note = '上一弹仓已打空，重新装弹 · ' + note;
+    els.introNote.textContent = note;
+    els.roundStartBtn.textContent = '开始第 ' + (state.batchIndex + 1) + ' 回合';
   }
-  function startGame() {
-    state = makeState();
+  function beginBatchIntro() {
+    var stage = currentStage();
+    var batch = stage.batches[state.batchIndex];
+    state.phase = 'intro';
     busy = false;
-    els.startOverlay.classList.add('hidden');
-    els.endOverlay.classList.add('hidden');
-    els.log.innerHTML = '';
-    addLog('游戏开始，轮到你先手。');
-    newBatch(true);
+    state.playerTurn = true;
+    state.playerCuffed = false; state.dealerCuffed = false;
+    state.playerAboutToBreakFree = false; state.dealerAboutToBreakFree = false;
+    state.sawActive = false;
+    state.shells = [];
+    state.playerKnown = [];
+    state.phoneHint = null;
+    if (stage.itemCount > 0) giveItems(stage.itemCount);
+    pendingBatch = { live: batch[0], blank: batch[1] };
+    render();
+    renderRoundIntro();
+    els.roundOverlay.classList.remove('hidden');
+    els.roundStartBtn.disabled = false;
+  }
+  function beginStage(stageIndex) {
+    var stage = STAGES[stageIndex];
+    state.stageIndex = stageIndex;
+    state.batchIndex = 0;
+    state.stageMaxHp = stage.maxHp;
+    state.playerHp = stage.maxHp;
+    state.dealerHp = stage.maxHp;
+    state.playerItems = [];
+    state.dealerItems = [];
+    addLog('第 ' + stage.num + ' 轮开始：双方生命 ' + stage.maxHp + '。');
+    beginBatchIntro();
+  }
+  function startBatch() {
+    if (!state || state.phase !== 'intro' || busy || !pendingBatch) return;
+    var total = pendingBatch.live + pendingBatch.blank;
+    var arr = [];
+    for (var i = 0; i < pendingBatch.live; i++) arr.push(true);
+    for (var j = 0; j < pendingBatch.blank; j++) arr.push(false);
+    state.shells = shuffle(arr);
+    state.playerKnown = [];
+    for (var k = 0; k < total; k++) state.playerKnown.push(false);
+    state.phoneHint = null;
+    state.sawActive = false;
+    state.phase = 'player';
+    state.playerTurn = true;
+    busy = false;
+    pendingBatch = null;
+    els.roundOverlay.classList.add('hidden');
+    sfx('rack');
+    var stage = currentStage();
+    addLog('第 ' + stage.num + ' 轮 · 第 ' + (state.batchIndex + 1) + ' 回合：弹仓装填完成（实弹 ' + countLive() + '，空包 ' + (total - countLive()) + '）。');
     setMsg('轮到你行动：选择开枪对象，或使用道具。');
     render();
+  }
+  function startGame() {
+    ensureAudio();
+    state = makeState();
+    pendingBatch = null;
+    dealerCtx = null;
+    busy = true;
+    els.startOverlay.classList.add('hidden');
+    els.endOverlay.classList.add('hidden');
+    els.roundOverlay.classList.add('hidden');
+    els.log.innerHTML = '';
+    addLog('游戏开始：共 3 轮（生命 2 / 4 / 6），第一轮没有道具。');
     if (els.bgm) {
       els.bgm.volume = 0.35;
       var p = els.bgm.play();
       if (p && p.catch) p.catch(function () {});
     }
+    beginStage(0);
   }
-  function finish() {
+  function finish(win) {
     if (!state) return;
     state.over = true;
     state.started = false;
+    state.phase = 'ended';
     busy = true;
-    var win = state.dealerHp <= 0 && state.playerHp > 0;
+    els.roundOverlay.classList.add('hidden');
     els.endKicker.textContent = win ? 'WINNER' : 'GAME OVER';
     els.endTitle.textContent = win ? '你赢了' : '你输了';
     els.endTitle.className = win ? 'win' : 'lose';
-    els.endText.textContent = win ? '庄家倒在了桌子对面。' : '你倒在了桌子对面。';
+    els.endText.textContent = win ? '你撑过了三轮，带着钱离开了。' : '你倒在了桌子对面。';
     addLog(win ? '你击败了庄家！' : '你输掉了这一局。');
     els.endOverlay.classList.remove('hidden');
     sfx(win ? 'win' : 'lose');
     render();
   }
 
+  function shiftShellState() {
+    state.playerKnown.shift();
+    if (state.phoneHint) {
+      state.phoneHint.index -= 1;
+      if (state.phoneHint.index <= 0) state.phoneHint = null;
+    }
+  }
+  function afterShellEmpty(delay) {
+    sleep(function () {
+      if (!state || state.over) return;
+      if (afterDamageOutcome()) return;
+      advanceAfterEmpty();
+    }, delay || 800);
+  }
+  function afterDamageOutcome() {
+    if (!state || state.over) return true;
+    if (state.playerHp <= 0) { finish(false); return true; }
+    if (state.dealerHp <= 0) {
+      var stage = currentStage();
+      if (state.stageIndex + 1 < STAGES.length) {
+        var next = state.stageIndex + 1;
+        busy = true; state.phase = 'transition'; render();
+        addLog('第 ' + stage.num + ' 轮胜利！进入第 ' + STAGES[next].num + ' 轮。');
+        setMsg('第 ' + stage.num + ' 轮胜利！准备进入下一轮。');
+        sleep(function () { if (state && !state.over) beginStage(next); }, 900);
+      } else {
+        finish(true);
+      }
+      return true;
+    }
+    return false;
+  }
+  function advanceAfterEmpty() {
+    if (!state || state.over) return;
+    if (afterDamageOutcome()) return;
+    var stage = currentStage();
+    busy = true; state.phase = 'transition'; render();
+    if (state.batchIndex + 1 < stage.batches.length) {
+      state.batchIndex++;
+      addLog('弹仓打空，进入下一回合。');
+      sleep(beginBatchIntro, 900);
+    } else if (state.stageIndex + 1 < STAGES.length) {
+      var next = state.stageIndex + 1;
+      addLog('第 ' + stage.num + ' 轮结束，进入第 ' + STAGES[next].num + ' 轮。');
+      sleep(function () { beginStage(next); }, 900);
+    } else {
+      addLog('最终弹仓打空，双方都还站着——重新装填最后一组弹药。');
+      state.batchIndex = stage.batches.length - 1;
+      sleep(beginBatchIntro, 900);
+    }
+  }
+
+  function canAct() {
+    return state && state.started && !state.over && state.phase === 'player' && !busy && state.playerTurn;
+  }
   function playerShoot(target) {
     if (!canAct()) return;
     busy = true;
     render();
-    var shell = state.shells.shift();
-    var wasLive = !!shell;
+    var wasLive = !!state.shells.shift();
     var dmg = state.sawActive ? 2 : 1;
     state.sawActive = false;
-    state.playerKnows = false;
-    state.dealerKnows = false;
+    shiftShellState();
     sfx(wasLive ? 'shot' : 'blank');
     animateGun();
     if (wasLive && target === 'self') {
@@ -264,10 +411,11 @@
       addLog('你朝庄家开枪——空包。回合交给庄家。');
       setMsg('咔哒——空包。轮到庄家了。');
     }
-    if (state.shells.length === 0 && state.playerHp > 0 && state.dealerHp > 0) newBatch(false);
     render();
+    if (state.shells.length === 0) { afterShellEmpty(800); return; }
     sleep(function () {
-      if (state.playerHp <= 0 || state.dealerHp <= 0) { finish(); return; }
+      if (!state || state.over) return;
+      if (afterDamageOutcome()) return;
       if (target === 'self' && !wasLive) {
         busy = false;
         addLog('空包打自己，还是你的回合。');
@@ -278,19 +426,22 @@
       goDealer();
     }, 750);
   }
-
   function goDealer() {
     state.playerTurn = false;
     render();
     sleep(function () {
-      if (state.skipDealer) {
-        state.skipDealer = false;
-        addLog('庄家被手铐锁住，跳过这一回合。');
-        setMsg('庄家被手铐锁住了，跳过他的回合。');
-        state.playerTurn = true;
-        busy = false;
-        render();
-        return;
+      if (!state || state.over) return;
+      if (state.dealerCuffed) {
+        if (!state.dealerAboutToBreakFree) {
+          state.dealerAboutToBreakFree = true;
+          addLog('庄家戴着手铐，跳过这一回合。');
+          setMsg('庄家被手铐锁住了，跳过他的回合。');
+          state.playerTurn = true; busy = false; render();
+          return;
+        }
+        state.dealerCuffed = false;
+        state.dealerAboutToBreakFree = false;
+        addLog('庄家挣脱了手铐！');
       }
       dealerTurn();
     }, 650);
@@ -299,107 +450,169 @@
     state.playerTurn = true;
     render();
     sleep(function () {
-      if (state.skipPlayer) {
-        state.skipPlayer = false;
-        addLog('你被手铐锁住，跳过这一回合。');
-        setMsg('你被铐住了，跳过这一回合。');
-        state.playerTurn = false;
-        render();
-        sleep(goDealer, 600);
-        return;
+      if (!state || state.over) return;
+      if (state.playerCuffed) {
+        if (!state.playerAboutToBreakFree) {
+          state.playerAboutToBreakFree = true;
+          addLog('你被手铐铐住，跳过这一回合。');
+          setMsg('你被铐住了，跳过这一回合。');
+          state.playerTurn = false; render();
+          sleep(goDealer, 700);
+          return;
+        }
+        state.playerCuffed = false;
+        state.playerAboutToBreakFree = false;
+        addLog('你挣脱了手铐！');
       }
       busy = false;
+      state.phase = 'player';
       addLog('轮到你行动。');
       setMsg('轮到你行动。');
       render();
     }, 650);
   }
 
+  /* ---------------- dealer AI (ported decision rules from DealerIntelligence.gd) ---------------- */
   function hasItem(list, key) { return list.indexOf(key) >= 0; }
   function removeItem(list, key) {
     var i = list.indexOf(key);
     if (i >= 0) list.splice(i, 1);
   }
-  function chooseDealerItem() {
-    var it = state.dealerItems;
-    if (!it.length || !state.shells.length) return null;
-    var total = state.shells.length;
-    var live = countLive();
-    var p = live / total;
-    if (state.dealerHp < MAX_HP && hasItem(it, 'cigarette')) return 'cigarette';
-    if (!state.dealerKnows && hasItem(it, 'magnifier')) return 'magnifier';
-    if (!state.shells.length) return null;
-    if (state.dealerKnows) {
-      var cur = state.shells[0];
-      if (cur && hasItem(it, 'saw') && !state.sawActive) return 'saw';
-      if (!cur && total > 1 && hasItem(it, 'beer')) return 'beer';
-      if (!cur && hasItem(it, 'inverter')) return 'inverter';
-      if (!state.skipPlayer && hasItem(it, 'handcuffs')) return 'handcuffs';
-    } else {
-      if (!state.skipPlayer && hasItem(it, 'handcuffs') && Math.random() < 0.3) return 'handcuffs';
-      if (hasItem(it, 'inverter') && Math.random() < 0.35) return 'inverter';
-      if (p < 0.5 && total > 1 && hasItem(it, 'beer') && Math.random() < 0.45) return 'beer';
+  function dealerTurn() {
+    if (!state || state.over) return;
+    busy = true;
+    state.phase = 'dealer';
+    state.playerTurn = false;
+    dealerCtx = { knownShell: '', dealerKnowsShell: false, dealerTarget: '', usingHandsaw: false, usingMedicine: false };
+    if (state.shells.length === 1) {
+      dealerCtx.knownShell = state.shells[0] ? 'live' : 'blank';
+      dealerCtx.dealerKnowsShell = true;
+      dealerCtx.dealerTarget = dealerCtx.knownShell === 'live' ? 'player' : 'self';
+    }
+    render();
+    dealerDecisionStep();
+  }
+  function dealerChooseItem() {
+    var hasCigs = hasItem(state.dealerItems, 'cigarettes');
+    var arr = state.dealerItems.slice();
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      if (it === 'magnifying glass' && !dealerCtx.dealerKnowsShell && state.shells.length !== 1) {
+        dealerCtx.knownShell = state.shells[0] ? 'live' : 'blank';
+        dealerCtx.dealerTarget = dealerCtx.knownShell === 'live' ? 'player' : 'self';
+        dealerCtx.dealerKnowsShell = true;
+        return 'magnifying glass';
+      }
+      if (it === 'cigarettes' && state.dealerHp < state.stageMaxHp) return 'cigarettes';
+      if (it === 'expired medicine' && state.dealerHp < state.stageMaxHp && !hasCigs && !dealerCtx.usingMedicine && state.dealerHp !== 1) return 'expired medicine';
+      if (it === 'beer' && dealerCtx.knownShell !== 'live' && state.shells.length !== 1) return 'beer';
+      if (it === 'handcuffs' && !state.playerCuffed && state.shells.length !== 1) return 'handcuffs';
+      if (it === 'handsaw' && !state.sawActive && dealerCtx.knownShell === 'live') return 'handsaw';
+      if (it === 'burner phone' && state.shells.length > 2) return 'burner phone';
+      if (it === 'inverter' && dealerCtx.dealerKnowsShell && dealerCtx.knownShell === 'blank') return 'inverter';
     }
     return null;
   }
   function useDealerItem(key) {
     removeItem(state.dealerItems, key);
-    if (key === 'magnifier') {
-      state.dealerKnows = true;
+    var it = ITEMS[key] ? ITEMS[key].name : key;
+    if (key === 'magnifying glass') {
       addLog('庄家使用了放大镜，看了看弹仓。');
-    } else if (key === 'cigarette') {
-      state.dealerHp = Math.min(MAX_HP, state.dealerHp + 1);
+    } else if (key === 'cigarettes') {
+      state.dealerHp = Math.min(state.stageMaxHp, state.dealerHp + 1);
       addLog('庄家点了一根香烟，恢复 1 点生命。');
-    } else if (key === 'saw') {
-      state.sawActive = true;
-      addLog('庄家装上了手锯，下一发伤害翻倍。');
+    } else if (key === 'expired medicine') {
+      dealerCtx.usingMedicine = true;
+      if (Math.random() < 0.5) {
+        state.dealerHp = Math.max(0, state.dealerHp - 1);
+        addLog('庄家吞下过期药，结果失去了 1 点生命。');
+      } else {
+        state.dealerHp = Math.min(state.stageMaxHp, state.dealerHp + 2);
+        addLog('庄家吞下过期药，恢复了 2 点生命。');
+      }
     } else if (key === 'beer') {
-      var s = state.shells.shift();
-      state.playerKnows = false; state.dealerKnows = false;
-      addLog('庄家喝下啤酒，退掉了一发' + (s ? '实弹' : '空包') + '。');
-      if (state.shells.length === 0) newBatch(false);
+      var wasLive = !!state.shells.shift();
+      dealerCtx.knownShell = '';
+      dealerCtx.dealerKnowsShell = false;
+      shiftShellState();
+      addLog('庄家喝下啤酒，退掉了一发' + (wasLive ? '实弹' : '空包') + '。');
     } else if (key === 'handcuffs') {
-      state.skipPlayer = true;
-      addLog('庄家给你铐上了手铐，你下回合将被跳过。');
+      state.playerCuffed = true;
+      state.playerAboutToBreakFree = false;
+      addLog('庄家给你铐上了手铐，你下一回合将被跳过。');
+    } else if (key === 'handsaw') {
+      state.sawActive = true;
+      dealerCtx.usingHandsaw = true;
+      addLog('庄家装上了手锯：下一发实弹伤害 ×2。');
+    } else if (key === 'burner phone') {
+      var len = state.shells.length;
+      if (len > 1) {
+        var idx = 1 + Math.floor(Math.random() * (len - 1));
+        if (idx === 8) idx -= 1;
+        addLog('庄家拨通了一次性手机，查看了第 ' + (idx + 1) + ' 发弹壳。');
+      }
     } else if (key === 'inverter') {
-      if (state.shells.length) state.shells[0] = !state.shells[0];
-      if (state.dealerKnows) state.dealerKnows = !state.dealerKnows;
-      if (state.playerKnows) state.playerKnows = !state.playerKnows;
-      addLog('庄家使用了逆转器，当前弹壳被反转。');
+      if (state.shells.length) state.shells[0] = true;
+      dealerCtx.knownShell = 'live';
+      dealerCtx.dealerKnowsShell = true;
+      dealerCtx.dealerTarget = 'player';
+      addLog('庄家使用了逆转器，当前弹壳变成了实弹。');
+    } else {
+      addLog('庄家使用了「' + it + '」。');
     }
     sfx('item');
     render();
   }
-  function dealerTurn() {
+  function dealerDecisionStep() {
     if (!state || state.over) return;
-    busy = true;
-    render();
-    dealerStep(0);
-  }
-  function dealerStep(step) {
-    if (!state || state.over) return;
-    if (state.playerHp <= 0 || state.dealerHp <= 0) { finish(); return; }
-    if (step >= 2) { sleep(dealerShoot, 650); return; }
-    var choice = chooseDealerItem();
-    if (!choice) { sleep(dealerShoot, 650); return; }
-    useDealerItem(choice);
-    sleep(function () { dealerStep(step + 1); }, 700);
+    if (!state.shells.length) { advanceAfterEmpty(); return; }
+    if (state.shells.length === 1 && !dealerCtx.dealerKnowsShell) {
+      dealerCtx.knownShell = state.shells[0] ? 'live' : 'blank';
+      dealerCtx.dealerKnowsShell = true;
+      dealerCtx.dealerTarget = dealerCtx.knownShell === 'live' ? 'player' : 'self';
+    }
+    var wants = dealerChooseItem();
+    if (wants) {
+      useDealerItem(wants);
+      sleep(function () {
+        if (!state || state.over) return;
+        if (afterDamageOutcome()) return;
+        dealerDecisionStep();
+      }, 700);
+      return;
+    }
+    var hasHandsaw = hasItem(state.dealerItems, 'handsaw');
+    if (!dealerCtx.usingHandsaw && hasHandsaw && !state.sawActive && dealerCtx.knownShell !== 'blank') {
+      var decision = Math.floor(Math.random() * 2);
+      if (decision === 0) {
+        dealerCtx.dealerTarget = 'self';
+      } else {
+        dealerCtx.dealerTarget = 'player';
+        dealerCtx.usingHandsaw = true;
+        removeItem(state.dealerItems, 'handsaw');
+        state.sawActive = true;
+        addLog('庄家掏出手锯，锯短了枪管：下一发实弹伤害 ×2。');
+        sfx('item'); render();
+        sleep(function () {
+          if (!state || state.over) return;
+          dealerDecisionStep();
+        }, 650);
+        return;
+      }
+    }
+    if (!dealerCtx.dealerTarget) {
+      dealerCtx.dealerTarget = Math.floor(Math.random() * 2) === 0 ? 'self' : 'player';
+    }
+    dealerShoot();
   }
   function dealerShoot() {
     if (!state || state.over) return;
-    if (!state.shells.length) newBatch(false);
-    var total = state.shells.length;
-    var live = countLive();
-    var p = live / total;
-    var target;
-    if (state.dealerKnows) target = state.shells[0] ? 'player' : 'self';
-    else target = p >= 0.5 ? 'player' : 'self';
-    var shell = state.shells.shift();
-    var wasLive = !!shell;
+    if (!state.shells.length) { advanceAfterEmpty(); return; }
+    var target = dealerCtx.dealerTarget || (Math.floor(Math.random() * 2) === 0 ? 'self' : 'player');
+    var wasLive = !!state.shells.shift();
     var dmg = state.sawActive ? 2 : 1;
     state.sawActive = false;
-    state.playerKnows = false;
-    state.dealerKnows = false;
+    shiftShellState();
     sfx(wasLive ? 'shot' : 'blank');
     animateGun();
     if (wasLive && target === 'player') {
@@ -417,10 +630,11 @@
       addLog('庄家朝你开枪——空包。回合回到你手里。');
       setMsg('咔哒——空包。轮到你了。');
     }
-    if (state.shells.length === 0 && state.playerHp > 0 && state.dealerHp > 0) newBatch(false);
     render();
+    if (state.shells.length === 0) { afterShellEmpty(800); return; }
     sleep(function () {
-      if (state.playerHp <= 0 || state.dealerHp <= 0) { finish(); return; }
+      if (!state || state.over) return;
+      if (afterDamageOutcome()) return;
       if (target === 'self' && !wasLive) {
         addLog('庄家保留了回合。');
         dealerTurn();
@@ -430,60 +644,118 @@
     }, 750);
   }
 
+  /* ---------------- player items ---------------- */
   function usePlayerItem(index) {
     if (!canAct()) return;
     var key = state.playerItems[index];
     if (!key) return;
-    var it = ITEMS[key];
-    if (key === 'cigarette' && state.playerHp >= MAX_HP) {
+    if (key === 'cigarettes' && state.playerHp >= state.stageMaxHp) {
       addLog('生命已经满了，先留着香烟吧。');
+      setMsg('生命已满，不需要使用香烟。');
       return;
     }
-    if (key === 'handcuffs' && state.skipDealer) {
-      addLog('庄家已经被手铐锁住了，不能叠加。');
+    if (key === 'handcuffs' && state.dealerCuffed) {
+      addLog('庄家已经被手铐锁住了。');
       return;
     }
-    if (!state.shells.length) newBatch(false);
-    removeItem(state.playerItems, key);
+    if (key === 'handsaw' && state.sawActive) {
+      addLog('枪管已经锯短了。');
+      return;
+    }
+    if (key === 'burner phone' && state.shells.length <= 2) {
+      addLog('一次性手机需要在弹壳多于 2 发时使用。');
+      return;
+    }
+    if (key === 'adrenaline') {
+      if (!state.dealerItems.length) {
+        addLog('庄家没有道具可以偷。');
+        setMsg('庄家没有道具可以偷。');
+        return;
+      }
+      var candidates = state.dealerItems.filter(function (k) { return k !== 'adrenaline'; });
+      if (!candidates.length) {
+        addLog('庄家只有肾上腺素，不能继续连锁偷取。');
+        return;
+      }
+      state.playerItems.splice(index, 1);
+      var stolen = candidates[Math.floor(Math.random() * candidates.length)];
+      removeItem(state.dealerItems, stolen);
+      addLog('你注射肾上腺素，夺走了庄家的「' + ITEMS[stolen].name + '」并立刻使用！');
+      sfx('item');
+      applyPlayerItemEffect(stolen);
+      return;
+    }
+    state.playerItems.splice(index, 1);
     sfx('item');
-    if (key === 'magnifier') {
-      state.playerKnows = true;
+    applyPlayerItemEffect(key);
+  }
+  function applyPlayerItemEffect(key) {
+    if (key === 'magnifying glass') {
+      if (state.shells.length) state.playerKnown[0] = true;
       addLog('你使用了放大镜：当前弹壳是' + (state.shells[0] ? '实弹' : '空包') + '。');
       setMsg('放大镜：当前弹壳是' + (state.shells[0] ? '实弹' : '空包') + '。');
-    } else if (key === 'cigarette') {
-      state.playerHp = Math.min(MAX_HP, state.playerHp + 1);
+    } else if (key === 'cigarettes') {
+      state.playerHp = Math.min(state.stageMaxHp, state.playerHp + 1);
       addLog('你抽了一根香烟，恢复 1 点生命。');
       setMsg('你恢复 1 点生命。');
-    } else if (key === 'saw') {
+    } else if (key === 'expired medicine') {
+      if (Math.random() < 0.5) {
+        state.playerHp = Math.max(0, state.playerHp - 1);
+        addLog('你吞下过期药，结果失去了 1 点生命。');
+        setMsg('过期药副作用：失去 1 点生命。');
+      } else {
+        state.playerHp = Math.min(state.stageMaxHp, state.playerHp + 2);
+        addLog('你吞下过期药，恢复了 2 点生命。');
+        setMsg('过期药：恢复 2 点生命。');
+      }
+    } else if (key === 'beer') {
+      if (state.shells.length) {
+        var wasLive = !!state.shells.shift();
+        shiftShellState();
+        addLog('你喝下啤酒，退出当前弹壳：' + (wasLive ? '实弹' : '空包') + '。');
+        setMsg('啤酒：退掉了一发' + (wasLive ? '实弹' : '空包') + '。');
+        if (state.shells.length === 0) {
+          busy = true; state.phase = 'transition'; render();
+          afterShellEmpty(700);
+          return;
+        }
+      }
+    } else if (key === 'handcuffs') {
+      state.dealerCuffed = true;
+      state.dealerAboutToBreakFree = false;
+      addLog('你铐住了庄家：他下一回合无法行动，之后会挣脱。');
+      setMsg('手铐生效：庄家下一回合将被跳过。');
+    } else if (key === 'handsaw') {
       state.sawActive = true;
       addLog('你装上了手锯：下一发实弹伤害 ×2。');
       setMsg('手锯已装上，下一发伤害 ×2。');
-    } else if (key === 'beer') {
-      var s = state.shells.shift();
-      state.playerKnows = false; state.dealerKnows = false;
-      addLog('你喝下啤酒，退出了当前弹壳：' + (s ? '实弹' : '空包') + '。');
-      setMsg('啤酒：退掉了一发' + (s ? '实弹' : '空包') + '。');
-      if (state.shells.length === 0) newBatch(false);
-    } else if (key === 'handcuffs') {
-      state.skipDealer = true;
-      addLog('你铐住了庄家：他下一回合无法行动。');
-      setMsg('手铐生效：庄家下一回合将被跳过。');
     } else if (key === 'inverter') {
       if (state.shells.length) state.shells[0] = !state.shells[0];
-      if (state.playerKnows) state.playerKnows = !state.playerKnows;
-      if (state.dealerKnows) state.dealerKnows = !state.dealerKnows;
-      addLog('你使用了逆转器：当前弹壳被翻转。' + (state.playerKnows ? '现在它是' + (state.shells[0] ? '实弹' : '空包') + '。' : ''));
+      addLog('你使用了逆转器：当前弹壳被翻转。' + (state.playerKnown[0] ? '现在它是' + (state.shells[0] ? '实弹' : '空包') + '。' : ''));
       setMsg('逆转器：当前弹壳类型已翻转。');
+    } else if (key === 'burner phone') {
+      var len = state.shells.length;
+      if (len > 2) {
+        var idx = 1 + Math.floor(Math.random() * (len - 1));
+        if (idx === 8) idx -= 1;
+        state.playerKnown[idx] = true;
+        state.phoneHint = { index: idx, type: state.shells[idx] ? '实弹' : '空包' };
+        addLog('你使用一次性手机：第 ' + (idx + 1) + ' 发弹壳是' + state.phoneHint.type + '。');
+        setMsg('一次性手机：第 ' + (idx + 1) + ' 发是' + state.phoneHint.type + '。');
+      }
+    }
+    if (state.playerHp <= 0) {
+      busy = true; state.phase = 'transition'; render();
+      sleep(function () { finish(false); }, 700);
+      return;
     }
     render();
   }
 
-  els.startBtn.addEventListener('click', function () {
-    ensureAudio();
-    startGame();
-  });
-  els.restartBtn.addEventListener('click', function () { ensureAudio(); startGame(); });
-  els.endRestartBtn.addEventListener('click', function () { ensureAudio(); startGame(); });
+  els.startBtn.addEventListener('click', function () { startGame(); });
+  els.restartBtn.addEventListener('click', function () { startGame(); });
+  els.endRestartBtn.addEventListener('click', function () { startGame(); });
+  els.roundStartBtn.addEventListener('click', function () { ensureAudio(); startBatch(); });
   els.btnSelf.addEventListener('click', function () { playerShoot('self'); });
   els.btnDealer.addEventListener('click', function () { playerShoot('dealer'); });
   els.itemBar.addEventListener('click', function (e) {
@@ -500,6 +772,5 @@
     if (e.key === '1') playerShoot('self');
     else if (e.key === '2') playerShoot('dealer');
   });
-
   window.__buckshot = { get state() { return state; }, start: startGame };
 })();

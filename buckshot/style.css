@@ -96,6 +96,21 @@ button.item-slot:disabled { opacity: .45; cursor: not-allowed; }
 .end-card h2.win { color: #91e0b5; }
 .end-card p:not(.kicker) { margin: 0 0 20px; color: #cfc4b4; font-size: 13px; }
 
+.round-card { width: min(560px, 100%); padding: 26px 30px; border-radius: 18px; background: linear-gradient(145deg, rgba(25,23,20,.97), rgba(10,10,10,.98)); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 30px 90px rgba(0,0,0,.75); text-align: center; }
+.round-card h2 { margin: 0 0 18px; font-size: 25px; letter-spacing: .05em; color: #f5ead7; }
+.round-hp { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.hp-box { min-width: 190px; padding: 12px 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: rgba(0,0,0,.35); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.hp-box .health { padding: 7px 9px; }
+.hp-num { font-size: 13px; color: #ffd48c; }
+.intro-shells { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin: 14px 0 8px; }
+.shell { width: 15px; height: 30px; border-radius: 4px 4px 3px 3px; border: 1px solid rgba(0,0,0,.7); display: inline-block; box-shadow: 0 3px 5px rgba(0,0,0,.5); }
+.shell.live { background: linear-gradient(180deg, #d23a3a 0 68%, #d4aa55 68% 100%); border-color: #5d1010; }
+.shell.blank { background: linear-gradient(180deg, #9ab7cb 0 68%, #b9a26a 68% 100%); border-color: #31485a; }
+.intro-line { margin: 6px 0; font-size: 14px; color: #f4ead9; }
+.intro-line b.live { color: #ff6868; }
+.intro-line b.blank { color: #b7c7c3; }
+.intro-note { margin: 8px 0 18px; font-size: 12px; color: #bfb4a4; line-height: 1.7; min-height: 18px; }
+
 @media (max-width: 720px) {
   .topbar { padding: 9px 10px; }
   .topbar .title { font-size: 12px; letter-spacing: .05em; }
@@ -126,4 +141,8 @@ button.item-slot:disabled { opacity: .45; cursor: not-allowed; }
   .rules { font-size: 11px; line-height: 1.65; padding-left: 16px; }
   .start-actions { justify-content: center; }
   .log { max-height: 64px; margin: 0 8px 8px; font-size: 10px; }
+  .round-card { padding: 20px 16px; max-height: 92svh; overflow-y: auto; }
+  .round-card h2 { font-size: 20px; }
+  .hp-box { min-width: 140px; padding: 9px 10px; }
+  .shell { width: 12px; height: 24px; }
 }
