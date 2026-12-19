@@ -303,10 +303,28 @@ html[data-theme="light"] .auth-error { color: #b4232b; }
 .admin-sub { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .admin-top-actions {
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex: none;
+  flex-wrap: wrap;
+}
+.admin-top-meta {
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
+}
+.admin-back-btn {
   flex: none;
+  border-color: var(--border-strong);
+  background: var(--panel);
+  color: var(--text-soft);
+  font-weight: 600;
+}
+.admin-back-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text);
 }
 .admin-user {
   padding: 5px 11px;
@@ -894,7 +912,8 @@ html[data-theme="light"] .btn.danger { color: #b4232b; }
   .auth-card { padding: 26px 20px 20px; border-radius: 20px; }
   .auth-brand h1 { font-size: 22px; }
   .admin-topbar { flex-direction: column; align-items: flex-start; }
-  .admin-top-actions { align-items: flex-start; }
+  .admin-top-actions { align-items: flex-start; justify-content: flex-start; }
+  .admin-top-meta { align-items: flex-start; }
   .admin-hint { text-align: left; }
   .stat-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .stat-card { padding: 13px; gap: 9px; }
