@@ -22,7 +22,8 @@
     resolved: false,
     editor: null,
     pendingUploadFiles: [],
-    busy: false
+    busy: false,
+    cacheWrites: Promise.resolve()
   };
 
   /* ---------------- utilities ---------------- */
@@ -61,6 +62,63 @@
       } catch (e2) {}
     }
     renderPageControls();
+  }
+
+  /* ---------------- local Cache Storage sync ----------------
+     The service worker is cache-first for everything (low traffic).
+     After a successful admin save we write the new content straight into
+     the local caches, so the reloaded page shows the edit immediately
+     without waiting for the GitHub Pages rebuild. */
+  function mimeFor(path) {
+    var p = String(path || '').toLowerCase();
+    if (/\.m?js$/.test(p)) return 'application/javascript; charset=utf-8';
+    if (/\.css$/.test(p)) return 'text/css; charset=utf-8';
+    if (/\.md$/.test(p)) return 'text/markdown; charset=utf-8';
+    if (/\.json$/.test(p)) return 'application/json; charset=utf-8';
+    if (/\.html?$/.test(p)) return 'text/html; charset=utf-8';
+    if (/\.svg$/.test(p)) return 'image/svg+xml';
+    if (/\.png$/.test(p)) return 'image/png';
+    if (/\.jpe?g$/.test(p)) return 'image/jpeg';
+    if (/\.webp$/.test(p)) return 'image/webp';
+    if (/\.gif$/.test(p)) return 'image/gif';
+    if (/\.pdf$/.test(p)) return 'application/pdf';
+    if (/\.txt$/.test(p)) return 'text/plain; charset=utf-8';
+    return 'application/octet-stream';
+  }
+  function cacheUrlFor(path) {
+    return new URL('/' + String(path || '').replace(/^\/+/, ''), location.origin).href;
+  }
+  function cachePut(path, body) {
+    if (!('caches' in window)) return Promise.resolve();
+    var url = cacheUrlFor(path);
+    var mime = mimeFor(path);
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (key) {
+        return caches.open(key).then(function (cache) {
+          var resp = new Response(body, { status: 200, headers: { 'Content-Type': mime } });
+          return cache.put(url, resp);
+        });
+      }));
+    }).catch(function () {});
+  }
+  function cacheDelete(path) {
+    if (!('caches' in window)) return Promise.resolve();
+    var url = cacheUrlFor(path);
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (key) {
+        return caches.open(key).then(function (cache) { return cache.delete(url); });
+      }));
+    }).catch(function () {});
+  }
+  function queueCachePut(path, body) {
+    var job = function () { return cachePut(path, body); };
+    state.cacheWrites = state.cacheWrites.then(job, job);
+    return state.cacheWrites;
+  }
+  function queueCacheDelete(path) {
+    var job = function () { return cacheDelete(path); };
+    state.cacheWrites = state.cacheWrites.then(job, job);
+    return state.cacheWrites;
   }
 
   /* ---------------- crypto / config ---------------- */
@@ -161,12 +219,17 @@
       var body = { message: message || ('Update ' + path), content: utf8ToBase64(text), branch: BRANCH };
       if (sha) body.sha = sha;
       return ghRequest('PUT', contentsPath(path), body);
+    }).then(function (res) {
+      return queueCachePut(path, text).then(function () { return res; });
     });
   }
   function deleteRemoteFile(path, message) {
     return getRemoteSha(path).then(function (sha) {
       if (!sha) return null;
       return ghRequest('DELETE', contentsPath(path), { message: message || ('Delete ' + path), sha: sha, branch: BRANCH });
+    }).then(function (res) {
+      if (!res) return res;
+      return queueCacheDelete(path).then(function () { return res; });
     });
   }
   function uploadBinaryFile(path, bytes, message) {
@@ -174,6 +237,8 @@
       var body = { message: message || ('Upload ' + path), content: bytesToBase64(bytes), branch: BRANCH };
       if (sha) body.sha = sha;
       return ghRequest('PUT', contentsPath(path), body);
+    }).then(function (res) {
+      return queueCachePut(path, bytes).then(function () { return res; });
     });
   }
   function validateToken(token) {
@@ -555,63 +620,8 @@
     try { sessionStorage.removeItem(TOKEN_SESSION); } catch (e) {}
     try { localStorage.removeItem(TOKEN_LOCAL); } catch (e) {}
   }
-  function clearSiteCache() {
-    if (!('caches' in window)) return Promise.resolve();
-    return caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-    }).catch(function () {});
-  }
-  function sleep(ms) {
-    return new Promise(function (resolve) { setTimeout(resolve, ms); });
-  }
-  function showPublishNotice(text) {
-    var el = document.getElementById('saPublishNotice');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'saPublishNotice';
-      el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;max-width:calc(100vw - 32px);padding:10px 16px;border:1px solid rgba(147,173,255,.45);border-radius:999px;background:#11151f;color:#eef2fa;font-size:13px;line-height:1.4;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.55)';
-      document.body.appendChild(el);
-    }
-    el.style.display = '';
-    el.textContent = text;
-  }
-  function hidePublishNotice() {
-    var el = document.getElementById('saPublishNotice');
-    if (el) el.remove();
-  }
-  function waitForPagesBuild(commitSha, timeoutMs) {
-    if (!commitSha) return Promise.resolve(false);
-    var deadline = Date.now() + (timeoutMs || 180000);
-    function poll() {
-      if (Date.now() > deadline) return Promise.resolve(false);
-      return ghRequest('GET', '/repos/' + OWNER + '/' + REPO + '/pages/builds/latest?t=' + Date.now())
-        .then(function (b) {
-          if (b && b.status === 'built' && b.commit === commitSha) return true;
-          if (b && b.status === 'errored') return false;
-          return sleep(3000).then(poll);
-        }, function (err) {
-          if (err && (err.status === 403 || err.status === 404)) return false;
-          return sleep(3000).then(poll);
-        });
-    }
-    return poll();
-  }
   function reloadFresh(url) {
-    var commit = state.lastMutationCommit || '';
-    if (!commit) {
-      clearSiteCache().then(function () {
-        if (url) location.href = url;
-        else location.reload();
-      });
-      return;
-    }
-    showPublishNotice('已保存，等待 GitHub Pages 发布（约 30~90 秒）…');
-    waitForPagesBuild(commit, 180000).then(function (ok) {
-      showPublishNotice(ok ? '发布完成，正在刷新…' : '发布尚未完成，正在刷新最新可用版本…');
-      return sleep(350).then(function () { return clearSiteCache(); });
-    }).catch(function () {
-      return clearSiteCache();
-    }).then(function () {
+    state.cacheWrites.catch(function () {}).then(function () {
       if (url) location.href = url;
       else location.reload();
     });
@@ -647,16 +657,7 @@
       .then(function (cfgText) {
         try { window.ADMIN_CONFIG = JSON.parse(cfgText.replace(/^\s*window\.ADMIN_CONFIG\s*=\s*/, '').replace(/;\s*$/, '')); } catch (e) {}
         hideModal('saPasswordModal');
-        UI.toast('管理员密码已更新，正在同步上线…');
-        showPublishNotice('已保存，等待 GitHub Pages 发布（约 30~90 秒）…');
-        waitForPagesBuild(state.lastMutationCommit, 180000).then(function (ok) {
-          return clearSiteCache().then(function () { return ok; });
-        }).then(function (ok) {
-          hidePublishNotice();
-          UI.toast(ok ? '新密码已同步上线' : '已保存，线上更新可能稍有延迟');
-        }).catch(function () {
-          hidePublishNotice();
-        });
+        UI.toast('管理员密码已更新');
       })
       .catch(function (err) { setError('saPasswordError', err && err.message ? err.message : '保存失败'); })
       .then(function () {
@@ -770,7 +771,7 @@
     }
     chain.then(function () {
       hideModal('saEditorModal');
-      UI.toast('已保存，等待发布后刷新…');
+        UI.toast('已保存，正在刷新本地页面…');
       var page = document.body.dataset.page;
       setTimeout(function () {
         if (editor.kind === 'note' && page === 'note') {

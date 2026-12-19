@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — low-traffic runtime cache (only what you actually visit) */
 'use strict';
 
-const VERSION = 'suao77-v13';
+const VERSION = 'suao77-v14';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 
@@ -15,31 +15,10 @@ self.addEventListener('activate', function (event) {
     await Promise.all(keys.map(function (k) {
       return k === CACHE ? null : caches.delete(k);
     }));
+    await caches.open(CACHE);
     await self.clients.claim();
   })());
 });
-
-function isDynamicContent(pathname) {
-  return pathname === '/about.md' ||
-    pathname === '/assets/data/notes.js' ||
-    pathname === '/assets/data/resources.js' ||
-    pathname === '/assets/admin-config.js' ||
-    pathname.startsWith('/resources/') ||
-    pathname.startsWith('/assets/notes-assets/');
-}
-
-async function networkFirst(req) {
-  const cache = await caches.open(CACHE);
-  try {
-    const resp = await fetch(req, { cache: 'no-cache' });
-    if (resp && resp.ok) await cache.put(req, resp.clone());
-    return resp;
-  } catch (e) {
-    const hit = await cache.match(req);
-    if (hit) return hit;
-    return new Response('', { status: 504 });
-  }
-}
 
 self.addEventListener('fetch', function (event) {
   const req = event.request;
@@ -67,13 +46,8 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* mutable content: network-first (fresh after GitHub Pages rebuild), cache fallback offline */
-  if (isDynamicContent(url.pathname)) {
-    event.respondWith(networkFirst(req));
-    return;
-  }
-
-  /* static files: cache-first, fetch+cache only on a miss */
+  /* everything: cache-first, fetch+cache only on a miss.
+     Admin saves write the fresh version straight into this cache from the page. */
   event.respondWith((async function () {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req);
