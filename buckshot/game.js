@@ -18,6 +18,17 @@
     'adrenaline': { name: '肾上腺素', icon: '💉', desc: '偷取庄家一件道具并立刻使用' }
   };
   var ITEM_KEYS = Object.keys(ITEMS);
+  var ITEM_ART = {
+    'magnifying glass': 'item_magnifier.webp',
+    'cigarettes': 'item_cigarettes.webp',
+    'beer': 'item_beer.webp',
+    'handcuffs': 'item_handcuffs.webp',
+    'handsaw': 'item_handsaw.webp',
+    'inverter': 'item_inverter.webp',
+    'burner phone': 'item_burner_phone.webp',
+    'expired medicine': 'item_expired_medicine.webp',
+    'adrenaline': 'item_adrenaline.webp'
+  };
 
   var els = {
     startOverlay: document.getElementById('startOverlay'),
@@ -52,7 +63,9 @@
     btnDealer: document.getElementById('btnDealer'),
     gunWrap: document.getElementById('gunWrap'),
     bgm: document.getElementById('bgm'),
-    muteBtn: document.getElementById('muteBtn')
+    muteBtn: document.getElementById('muteBtn'),
+    bloodFlash: document.getElementById('bloodFlash'),
+    roundGlyph: document.getElementById('roundGlyph')
   };
 
   var state = null;
@@ -168,11 +181,20 @@
     return html;
   }
   function itemSlot(key, isButton, index) {
-    var it = ITEMS[key] || { name: key, icon: '?', desc: '' };
+    var it = ITEMS[key] || { name: key, desc: '' };
     var tag = isButton ? 'button' : 'div';
     var attrs = isButton ? ' type="button" data-item-index="' + index + '"' : '';
+    var art = ITEM_ART[key] ? 'orig/' + ITEM_ART[key] : '';
     return '<' + tag + ' class="item-slot"' + attrs + ' title="' + it.desc + '">' +
-      '<span class="icon">' + it.icon + '</span><span class="nm">' + it.name + '</span></' + tag + '>';
+      (art ? '<img class="item-art" src="' + art + '" alt="" loading="lazy">' : '<span class="icon">?</span>') +
+      '<span class="nm">' + it.name + '</span></' + tag + '>';
+  }
+  function flashBlood() {
+    if (!els.bloodFlash) return;
+    els.bloodFlash.classList.remove('show');
+    void els.bloodFlash.offsetWidth;
+    els.bloodFlash.classList.add('show');
+    setTimeout(function () { if (els.bloodFlash) els.bloodFlash.classList.remove('show'); }, 320);
   }
   function currentStage() { return STAGES[state ? state.stageIndex : 0]; }
   function render() {
@@ -224,6 +246,10 @@
   function renderRoundIntro() {
     var stage = currentStage();
     var batch = stage.batches[state.batchIndex];
+    if (els.roundGlyph) {
+      els.roundGlyph.src = 'orig/round_' + stage.num + '.png';
+      els.roundGlyph.alt = '第 ' + stage.num + ' 轮';
+    }
     els.roundKicker.textContent = 'ROUND ' + stage.num + ' · BATCH ' + (state.batchIndex + 1);
     els.roundTitle.textContent = '第 ' + stage.num + ' 轮 · 第 ' + (state.batchIndex + 1) + ' / ' + stage.batches.length + ' 回合';
     els.introDealerHealth.innerHTML = hearts(state.dealerHp, stage.maxHp);
@@ -398,10 +424,12 @@
     animateGun();
     if (wasLive && target === 'self') {
       state.playerHp = Math.max(0, state.playerHp - dmg);
+      flashBlood();
       addLog('你朝自己开枪——实弹！你受到 ' + dmg + ' 点伤害。');
       setMsg('砰！是实弹，你受到 ' + dmg + ' 点伤害。');
     } else if (wasLive && target === 'dealer') {
       state.dealerHp = Math.max(0, state.dealerHp - dmg);
+      flashBlood();
       addLog('你朝庄家开枪——实弹！庄家受到 ' + dmg + ' 点伤害。');
       setMsg('砰！实弹命中庄家，造成 ' + dmg + ' 点伤害。');
     } else if (target === 'self') {
@@ -617,10 +645,12 @@
     animateGun();
     if (wasLive && target === 'player') {
       state.playerHp = Math.max(0, state.playerHp - dmg);
+      flashBlood();
       addLog('庄家朝你开枪——实弹！你受到 ' + dmg + ' 点伤害。');
       setMsg('砰！庄家命中了你，你受到 ' + dmg + ' 点伤害。');
     } else if (wasLive && target === 'self') {
       state.dealerHp = Math.max(0, state.dealerHp - dmg);
+      flashBlood();
       addLog('庄家朝自己开枪——实弹！庄家受到 ' + dmg + ' 点伤害。');
       setMsg('庄家误判了：实弹打中他自己，受到 ' + dmg + ' 点伤害。');
     } else if (target === 'self') {
