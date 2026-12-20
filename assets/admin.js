@@ -459,6 +459,18 @@
           '<div class="sa-modal-actions"><button class="sa-btn" type="button" data-sa-close="password">取消</button><button class="sa-btn sa-btn-primary" id="saPasswordSubmit" type="submit">保存新密码</button></div>' +
         '</form>' +
       '</div>' +
+      '<div class="sa-modal" id="saFolderModal" role="dialog" aria-modal="true" aria-labelledby="saFolderTitle" hidden>' +
+        '<form class="sa-modal-card sa-login-card" id="saFolderForm" novalidate>' +
+          '<div class="sa-modal-head">' +
+            '<div><p class="eyebrow" id="saFolderKicker">Folder</p><h2 id="saFolderTitle">文件夹</h2></div>' +
+            '<button class="sa-x" type="button" data-sa-close="folder" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg></button>' +
+          '</div>' +
+          '<p class="sa-desc" id="saFolderDesc"></p>' +
+          '<label class="sa-field" style="margin-top:14px"><span id="saFolderLabel">文件夹名称</span><input id="saFolderInput" type="text" autocomplete="off" required></label>' +
+          '<p class="sa-error" id="saFolderError" hidden></p>' +
+          '<div class="sa-modal-actions"><button class="sa-btn" type="button" data-sa-close="folder">取消</button><button class="sa-btn sa-btn-primary" id="saFolderSubmit" type="submit">确定</button></div>' +
+        '</form>' +
+      '</div>' +
       '<div class="sa-modal" id="saEditorModal" role="dialog" aria-modal="true" aria-labelledby="saEditorTitle" hidden>' +
         '<div class="sa-modal-card sa-editor-card">' +
           '<div class="sa-modal-head">' +
@@ -524,17 +536,21 @@
       var close = ev.target.closest ? ev.target.closest('[data-sa-close]') : null;
       if (close) {
         var which = close.getAttribute('data-sa-close');
+        if (which === 'folder') { closeFolderDialog(null); return; }
         hideModal(which === 'login' ? 'saLoginModal' : which === 'password' ? 'saPasswordModal' : which === 'upload' ? 'saUploadModal' : 'saEditorModal');
         if (which === 'editor') state.editor = null;
         return;
       }
       if (ev.target.classList && ev.target.classList.contains('sa-modal')) {
+        if (ev.target.id === 'saFolderModal') { closeFolderDialog(null); return; }
         hideModal(ev.target.id);
         if (ev.target.id === 'saEditorModal') state.editor = null;
       }
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
+      var folderModal = $('saFolderModal');
+      if (folderModal && !folderModal.hidden) { closeFolderDialog(null); return; }
       ['saLoginModal', 'saPasswordModal', 'saEditorModal', 'saUploadModal'].forEach(function (id) {
         var m = $(id);
         if (m && !m.hidden) { hideModal(id); if (id === 'saEditorModal') state.editor = null; }
@@ -552,6 +568,8 @@
     });
     var pwForm = $('saPasswordForm');
     if (pwForm) pwForm.addEventListener('submit', function (ev) { ev.preventDefault(); submitPassword(); });
+    var folderForm = $('saFolderForm');
+    if (folderForm) folderForm.addEventListener('submit', function (ev) { ev.preventDefault(); submitFolderDialog(); });
 
     var editText = $('saEditText');
     if (editText) {
@@ -935,31 +953,90 @@
   }
 
   /* ---------------- folder & move operations ---------------- */
-  function askFolder(title, def) {
-    var raw = window.prompt(title, def == null ? '' : def);
-    if (raw === null) return null;
-    return normalizeFolderPath(raw);
+  var folderDialogResolver = null;
+  var folderDialogValidator = null;
+
+  function validateFolderName(name) {
+    if (!name) return '请输入文件夹名称';
+    if (name.indexOf('/') >= 0 || name.indexOf(String.fromCharCode(92)) >= 0) return '文件夹名称不能包含 / 或 ' + String.fromCharCode(92);
+    if (name === '.' || name === '..') return '文件夹名称无效';
+    return '';
+  }
+  function openFolderDialog(opts) {
+    opts = opts || {};
+    ensureModals();
+    return new Promise(function (resolve) {
+      if (folderDialogResolver) {
+        var old = folderDialogResolver;
+        folderDialogResolver = null;
+        old(null);
+      }
+      folderDialogResolver = resolve;
+      folderDialogValidator = opts.validate || null;
+      $('saFolderKicker').textContent = opts.kicker || 'Folder';
+      $('saFolderTitle').textContent = opts.title || '文件夹';
+      $('saFolderDesc').textContent = opts.desc || '';
+      $('saFolderLabel').textContent = opts.label || '文件夹名称';
+      var input = $('saFolderInput');
+      input.value = opts.value || '';
+      input.placeholder = opts.placeholder || '';
+      $('saFolderSubmit').textContent = opts.confirmText || '确定';
+      setError('saFolderError', '');
+      showModal('saFolderModal');
+      setTimeout(function () {
+        try { input.focus(); input.select(); } catch (e) {}
+      }, 40);
+    });
+  }
+  function closeFolderDialog(value) {
+    var resolver = folderDialogResolver;
+    folderDialogResolver = null;
+    folderDialogValidator = null;
+    hideModal('saFolderModal');
+    if (resolver) resolver(value);
+  }
+  function submitFolderDialog() {
+    var input = $('saFolderInput');
+    var value = input ? input.value.trim() : '';
+    if (!value) {
+      setError('saFolderError', '请输入名称');
+      return;
+    }
+    if (folderDialogValidator) {
+      var err = folderDialogValidator(value);
+      if (err) { setError('saFolderError', err); return; }
+    }
+    closeFolderDialog(value);
   }
   function createFolder(kind) {
     if (!state.active) { showLogin(); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
     var cur = currentHashDir();
-    var folder = askFolder('新建文件夹路径（用 / 分层，例如 数学/导数）', cur ? cur + '/' : '');
-    if (folder === null) return;
-    if (!folder) { UI.toast('文件夹名不能为空'); return; }
-    state.busy = true;
-    loadDataFile(kind).then(function (pair) {
-      var data = pair.data;
-      if (data.folders.indexOf(folder) >= 0) { UI.toast('文件夹已存在：' + folder); return; }
-      data.folders = cleanFolderList(data.folders.concat([folder]));
-      finalizeData(data, kind);
-      return saveDataFile(kind, data, 'Create folder ' + folder).then(function () {
-        UI.toast('已创建文件夹「' + folder + '」，正在刷新…');
-        setTimeout(function () { reloadFresh(); }, 700);
-      });
-    }).catch(function (err) {
-      UI.toast('创建文件夹失败：' + (err && err.message ? err.message : err));
-    }).then(function () { state.busy = false; });
+    openFolderDialog({
+      kicker: 'New folder',
+      title: '新建文件夹',
+      desc: cur ? '在「' + cur + '」里新建子文件夹。' : '在根目录下新建文件夹。',
+      label: '文件夹名称',
+      placeholder: '只填文件夹名，例如 导数',
+      confirmText: '创建',
+      validate: validateFolderName
+    }).then(function (name) {
+      if (name === null) return;
+      var folder = cur ? cur + '/' + name : name;
+      state.busy = true;
+      loadDataFile(kind).then(function (pair) {
+        var data = pair.data;
+        if (data.folders.indexOf(folder) >= 0) throw new Error('文件夹已存在：' + name);
+        data.folders = cleanFolderList(data.folders.concat([folder]));
+        finalizeData(data, kind);
+        return saveDataFile(kind, data, 'Create folder ' + folder).then(function () {
+          UI.toast('已创建文件夹「' + name + '」，正在刷新…');
+          setTimeout(function () { reloadFresh(); }, 700);
+        });
+      }).catch(function (err) {
+        UI.toast('创建文件夹失败：' + (err && err.message ? err.message : err));
+      }).then(function () { state.busy = false; });
+    });
   }
 
   function applyNotePlan(data, plan, opts) {
@@ -1021,15 +1098,25 @@
     var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
     var keys = Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
     if (!keys.length) { UI.toast('请先勾选要移动的笔记'); return; }
-    var target = askFolder('把选中的 ' + keys.length + ' 篇笔记移动到哪个文件夹？（留空 = 根目录）', currentHashDir());
-    if (target === null) return;
-    var plan = keys.map(function (k) {
-      return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
-    });
-    runNotePlan(plan, {
-      targetFolder: target,
-      message: 'Move notes to ' + (target || '/'),
-      toast: '已移动 ' + plan.length + ' 篇笔记，正在刷新…'
+    openFolderDialog({
+      kicker: 'Move',
+      title: '移动笔记',
+      desc: '把选中的 ' + keys.length + ' 篇笔记移动到哪个文件夹？',
+      label: '目标文件夹（留空 = 根目录）',
+      value: currentHashDir(),
+      placeholder: '输入文件夹路径，例如 物理',
+      confirmText: '移动'
+    }).then(function (raw) {
+      if (raw === null) return;
+      var target = normalizeFolderPath(raw);
+      var plan = keys.map(function (k) {
+        return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
+      });
+      runNotePlan(plan, {
+        targetFolder: target,
+        message: 'Move notes to ' + (target || '/'),
+        toast: '已移动 ' + plan.length + ' 篇笔记，正在刷新…'
+      });
     });
   }
   function moveCurrentNotesFolder() {
@@ -1037,69 +1124,89 @@
     var folder = currentHashDir();
     if (!folder) { UI.toast('请先进入要移动的文件夹'); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
-    var raw = window.prompt('把文件夹「' + folder + '」移动到哪里？（填目标父文件夹，例如 物理；留空 = 根目录）', '');
-    if (raw === null) return;
-    var destParent = normalizeFolderPath(raw);
-    var base = folder.split('/').pop();
-    if (destParent === folder || (destParent && destParent.indexOf(folder + '/') === 0)) {
-      UI.toast('不能移动到自身或自己的子文件夹'); return;
-    }
-    var newFolder = destParent ? destParent + '/' + base : base;
-    if (newFolder === folder) { UI.toast('位置没有变化'); return; }
-    state.busy = true;
-    loadDataFile('notes').then(function (pair) {
-      var data = pair.data;
-      if (destParent && data.folders.indexOf(destParent) < 0) throw new Error('目标文件夹不存在：' + destParent);
-      if (data.folders.indexOf(newFolder) >= 0) throw new Error('目标位置已有同名文件夹：' + newFolder);
-      var keys = keysUnderFolder(data.files, folder);
-      var plan = keys.map(function (k) {
-        return { old: k, new: newFolder + k.slice(folder.length) };
-      });
-      return applyNotePlan(data, plan, {
-        folderTransform: function (f) {
-          return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
-        },
-        targetFolder: destParent,
-        forceSave: true,
-        message: 'Move folder ' + folder + ' -> ' + newFolder,
-        toast: '已把文件夹移动到「' + (destParent || '根目录') + '」，正在刷新…',
-        next: destParent ? 'notes.html#/' + encodePath(destParent) : 'notes.html'
-      });
-    }).catch(function (err) {
-      UI.toast('移动文件夹失败：' + (err && err.message ? err.message : err));
-    }).then(function () { state.busy = false; });
+    openFolderDialog({
+      kicker: 'Move folder',
+      title: '移动当前文件夹',
+      desc: '把「' + folder + '」移动到哪个父文件夹下？',
+      label: '目标父文件夹（留空 = 根目录）',
+      value: '',
+      placeholder: '留空=根目录，或输入文件夹路径',
+      confirmText: '移动'
+    }).then(function (raw) {
+      if (raw === null) return;
+      var destParent = normalizeFolderPath(raw);
+      var base = folder.split('/').pop();
+      if (destParent === folder || (destParent && destParent.indexOf(folder + '/') === 0)) {
+        UI.toast('不能移动到自身或自己的子文件夹'); return;
+      }
+      var newFolder = destParent ? destParent + '/' + base : base;
+      if (newFolder === folder) { UI.toast('位置没有变化'); return; }
+      state.busy = true;
+      loadDataFile('notes').then(function (pair) {
+        var data = pair.data;
+        if (destParent && data.folders.indexOf(destParent) < 0) throw new Error('目标文件夹不存在：' + destParent);
+        if (data.folders.indexOf(newFolder) >= 0) throw new Error('目标位置已有同名文件夹：' + newFolder);
+        var keys = keysUnderFolder(data.files, folder);
+        var plan = keys.map(function (k) {
+          return { old: k, new: newFolder + k.slice(folder.length) };
+        });
+        return applyNotePlan(data, plan, {
+          folderTransform: function (f) {
+            return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
+          },
+          targetFolder: destParent,
+          forceSave: true,
+          message: 'Move folder ' + folder + ' -> ' + newFolder,
+          toast: '已把文件夹移动到「' + (destParent || '根目录') + '」，正在刷新…',
+          next: destParent ? 'notes.html#/' + encodePath(destParent) : 'notes.html'
+        });
+      }).catch(function (err) {
+        UI.toast('移动文件夹失败：' + (err && err.message ? err.message : err));
+      }).then(function () { state.busy = false; });
+    });
   }
   function renameCurrentNotesFolder() {
     if (!state.active) { showLogin(); return; }
     var folder = currentHashDir();
     if (!folder) { UI.toast('请先进入要重命名的文件夹'); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
-    var raw = window.prompt('把文件夹「' + folder + '」重命名为（可用 / 改成别的路径）', folder);
-    if (raw === null) return;
-    var newFolder = normalizeFolderPath(raw);
-    if (!newFolder) { UI.toast('文件夹名不能为空'); return; }
-    if (newFolder === folder) return;
-    state.busy = true;
-    loadDataFile('notes').then(function (pair) {
-      var data = pair.data;
-      if (data.folders.indexOf(newFolder) >= 0) throw new Error('目标文件夹已存在：' + newFolder);
-      var keys = keysUnderFolder(data.files, folder);
-      var plan = keys.map(function (k) {
-        return { old: k, new: newFolder + k.slice(folder.length) };
-      });
-      return applyNotePlan(data, plan, {
-        folderTransform: function (f) {
-          return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
-        },
-        targetFolder: newFolder,
-        forceSave: true,
-        message: 'Rename folder ' + folder + ' -> ' + newFolder,
-        toast: '已重命名文件夹，正在刷新…',
-        next: 'notes.html#/' + encodePath(newFolder)
-      });
-    }).catch(function (err) {
-      UI.toast('重命名失败：' + (err && err.message ? err.message : err));
-    }).then(function () { state.busy = false; });
+    var oldName = folder.split('/').pop();
+    var parent = folder.split('/').slice(0, -1).join('/');
+    openFolderDialog({
+      kicker: 'Rename',
+      title: '重命名文件夹',
+      desc: '只修改文件夹「' + folder + '」的名称，里面的内容保持不变。',
+      label: '新名称',
+      value: oldName,
+      placeholder: '文件夹名称',
+      confirmText: '重命名',
+      validate: validateFolderName
+    }).then(function (name) {
+      if (name === null) return;
+      var newFolder = parent ? parent + '/' + name : name;
+      if (newFolder === folder) return;
+      state.busy = true;
+      loadDataFile('notes').then(function (pair) {
+        var data = pair.data;
+        if (data.folders.indexOf(newFolder) >= 0) throw new Error('目标文件夹已存在：' + name);
+        var keys = keysUnderFolder(data.files, folder);
+        var plan = keys.map(function (k) {
+          return { old: k, new: newFolder + k.slice(folder.length) };
+        });
+        return applyNotePlan(data, plan, {
+          folderTransform: function (f) {
+            return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
+          },
+          targetFolder: newFolder,
+          forceSave: true,
+          message: 'Rename folder ' + folder + ' -> ' + newFolder,
+          toast: '已重命名文件夹，正在刷新…',
+          next: 'notes.html#/' + encodePath(newFolder)
+        });
+      }).catch(function (err) {
+        UI.toast('重命名失败：' + (err && err.message ? err.message : err));
+      }).then(function () { state.busy = false; });
+    });
   }
   function deleteCurrentNotesFolder() {
     if (!state.active) { showLogin(); return; }
@@ -1209,37 +1316,59 @@
     if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return; }
     var keys = api.selectedKeys();
     if (!keys.length) { UI.toast('请先勾选要移动的资源'); return; }
-    var target = askFolder('把选中的 ' + keys.length + ' 个资源移动到哪个文件夹？（留空 = 根目录）', currentHashDir());
-    if (target === null) return;
-    var plan = keys.map(function (k) {
-      return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
-    });
-    applyResourceMove(plan, {
-      targetFolder: target,
-      message: 'Move resources to ' + (target || '/'),
-      toast: '已移动 ' + plan.length + ' 个资源，正在刷新…'
+    openFolderDialog({
+      kicker: 'Move',
+      title: '移动资源',
+      desc: '把选中的 ' + keys.length + ' 个资源移动到哪个文件夹？',
+      label: '目标文件夹（留空 = 根目录）',
+      value: currentHashDir(),
+      placeholder: '输入文件夹路径，例如 资料',
+      confirmText: '移动'
+    }).then(function (raw) {
+      if (raw === null) return;
+      var target = normalizeFolderPath(raw);
+      var plan = keys.map(function (k) {
+        return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
+      });
+      applyResourceMove(plan, {
+        targetFolder: target,
+        message: 'Move resources to ' + (target || '/'),
+        toast: '已移动 ' + plan.length + ' 个资源，正在刷新…'
+      });
     });
   }
   function renameCurrentResourcesFolder() {
     if (!state.active) { showLogin(); return; }
     var folder = currentHashDir();
     if (!folder) { UI.toast('请先进入要重命名的文件夹'); return; }
-    var raw = window.prompt('把文件夹「' + folder + '」重命名为（可用 / 改成别的路径）', folder);
-    if (raw === null) return;
-    var newFolder = normalizeFolderPath(raw);
-    if (!newFolder) { UI.toast('文件夹名不能为空'); return; }
-    if (newFolder === folder) return;
-    applyResourceMove([], {
-      renameFrom: folder,
-      renameTo: newFolder,
-      folderTransform: function (f) {
-        return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
-      },
-      targetFolder: newFolder,
-      forceSave: true,
-      message: 'Rename folder ' + folder + ' -> ' + newFolder,
-      toast: '已重命名文件夹，正在刷新…',
-      next: 'resources.html#/' + encodePath(newFolder)
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    var oldName = folder.split('/').pop();
+    var parent = folder.split('/').slice(0, -1).join('/');
+    openFolderDialog({
+      kicker: 'Rename',
+      title: '重命名文件夹',
+      desc: '只修改文件夹「' + folder + '」的名称，里面的内容保持不变。',
+      label: '新名称',
+      value: oldName,
+      placeholder: '文件夹名称',
+      confirmText: '重命名',
+      validate: validateFolderName
+    }).then(function (name) {
+      if (name === null) return;
+      var newFolder = parent ? parent + '/' + name : name;
+      if (newFolder === folder) return;
+      applyResourceMove([], {
+        renameFrom: folder,
+        renameTo: newFolder,
+        folderTransform: function (f) {
+          return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
+        },
+        targetFolder: newFolder,
+        forceSave: true,
+        message: 'Rename folder ' + folder + ' -> ' + newFolder,
+        toast: '已重命名文件夹，正在刷新…',
+        next: 'resources.html#/' + encodePath(newFolder)
+      });
     });
   }
   function deleteCurrentResourcesFolder() {
