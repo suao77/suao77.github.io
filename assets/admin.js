@@ -1032,6 +1032,43 @@
       toast: '已移动 ' + plan.length + ' 篇笔记，正在刷新…'
     });
   }
+  function moveCurrentNotesFolder() {
+    if (!state.active) { showLogin(); return; }
+    var folder = currentHashDir();
+    if (!folder) { UI.toast('请先进入要移动的文件夹'); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    var raw = window.prompt('把文件夹「' + folder + '」移动到哪里？（填目标父文件夹，例如 物理；留空 = 根目录）', '');
+    if (raw === null) return;
+    var destParent = normalizeFolderPath(raw);
+    var base = folder.split('/').pop();
+    if (destParent === folder || (destParent && destParent.indexOf(folder + '/') === 0)) {
+      UI.toast('不能移动到自身或自己的子文件夹'); return;
+    }
+    var newFolder = destParent ? destParent + '/' + base : base;
+    if (newFolder === folder) { UI.toast('位置没有变化'); return; }
+    state.busy = true;
+    loadDataFile('notes').then(function (pair) {
+      var data = pair.data;
+      if (destParent && data.folders.indexOf(destParent) < 0) throw new Error('目标文件夹不存在：' + destParent);
+      if (data.folders.indexOf(newFolder) >= 0) throw new Error('目标位置已有同名文件夹：' + newFolder);
+      var keys = keysUnderFolder(data.files, folder);
+      var plan = keys.map(function (k) {
+        return { old: k, new: newFolder + k.slice(folder.length) };
+      });
+      return applyNotePlan(data, plan, {
+        folderTransform: function (f) {
+          return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
+        },
+        targetFolder: destParent,
+        forceSave: true,
+        message: 'Move folder ' + folder + ' -> ' + newFolder,
+        toast: '已把文件夹移动到「' + (destParent || '根目录') + '」，正在刷新…',
+        next: destParent ? 'notes.html#/' + encodePath(destParent) : 'notes.html'
+      });
+    }).catch(function (err) {
+      UI.toast('移动文件夹失败：' + (err && err.message ? err.message : err));
+    }).then(function () { state.busy = false; });
+  }
   function renameCurrentNotesFolder() {
     if (!state.active) { showLogin(); return; }
     var folder = currentHashDir();
@@ -1291,6 +1328,7 @@
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-new-note><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建笔记</button>' +
         '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
         '<button class="sa-btn" type="button" data-admin-move-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动到…</button>' +
+        '<button class="sa-btn" type="button" data-admin-move-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动当前文件夹</button>' +
         '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名当前文件夹</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除当前文件夹</button>' +
         '<button class="sa-btn" type="button" data-admin-select-all><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-check"></use></svg>全选当前页</button>' +
@@ -1302,6 +1340,8 @@
           if (nfBtn) nfBtn.addEventListener('click', function () { createFolder('notes'); });
           var mvBtn = bar.querySelector('[data-admin-move-notes]');
           if (mvBtn) mvBtn.addEventListener('click', moveSelectedNotes);
+          var mfBtn = bar.querySelector('[data-admin-move-folder]');
+          if (mfBtn) mfBtn.addEventListener('click', moveCurrentNotesFolder);
           var rnBtn = bar.querySelector('[data-admin-rename-folder]');
           if (rnBtn) rnBtn.addEventListener('click', renameCurrentNotesFolder);
           var dfBtn = bar.querySelector('[data-admin-delete-folder]');

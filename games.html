@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>小游戏 · suao77</title>
-  <meta name="description" content="suao77 的网页小游戏：Buckshot Roulette 与 Drunken Goddess Reflux 的网页复刻计划。">
+  <meta name="description" content="suao77 的小游戏页面，暂时为空。">
   <meta name="theme-color" content="#090b11">
   <link rel="icon" href="assets/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
@@ -21,152 +21,29 @@
 
 <main class="page">
   <div class="container">
-    <a class="page-back" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回</a>
+    <div class="page-nav">
+      <a class="page-back" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回</a>
+      <a class="page-back page-home-link" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-home"></use></svg>回到主页</a>
+    </div>
     <div class="page-head" data-reveal>
       <div>
         <p class="eyebrow">Arcade</p>
         <h1 class="page-title">小游戏</h1>
       </div>
-      <div class="page-stats">
-        <span class="stat-chip"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-game"></use></svg><strong>1</strong> 个可玩</span>
-        <span class="stat-chip"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sparkles"></use></svg><strong>2</strong> 个筹备中</span>
-      </div>
     </div>
-
-    <div class="games-grid">
-      <a class="game-card" href="buckshot/index.html" data-reveal style="--delay: 80ms">
-        <div class="game-frame">
-          <img src="assets/covers/buckshot.svg" alt="Buckshot Roulette 2D 复刻版封面" loading="lazy" width="800" height="500">
-          <div class="game-shade"></div>
-          <span class="game-badge">可玩 Demo</span>
-          <span class="game-play"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-play"></use></svg></span>
-        </div>
-        <div class="game-name">
-          <div>
-            <div class="game-name-title">Buckshot Roulette</div>
-            <div class="game-name-sub">网页 2D 复刻 · 核心玩法 Demo</div>
-          </div>
-          <svg class="icon game-name-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>
-        </div>
-      </a>
-
-      <button class="game-card is-placeholder" type="button" data-game="drunken" data-reveal style="--delay: 160ms">
-        <div class="game-frame">
-          <img src="assets/covers/drunken.svg" alt="Drunken Goddess Reflux 复刻计划封面" loading="lazy" width="800" height="500">
-          <div class="game-shade"></div>
-          <span class="game-badge soon">复刻计划</span>
-        </div>
-        <div class="game-name">
-          <div>
-            <div class="game-name-title">Drunken Goddess Reflux</div>
-          </div>
-          <svg class="icon game-name-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>
-        </div>
-      </button>
-
-      <button class="game-card is-placeholder" type="button" data-game="more" data-reveal style="--delay: 200ms">
-        <div class="game-frame">
-          <img src="assets/covers/more.svg" alt="更多小游戏筹备中封面" loading="lazy" width="800" height="500">
-          <div class="game-shade"></div>
-          <span class="game-badge soon">筹备中</span>
-        </div>
-        <div class="game-name">
-          <div>
-            <div class="game-name-title">更多小游戏</div>
-          </div>
-          <svg class="icon game-name-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>
-        </div>
-      </button>
+    <div class="games-note" data-reveal>
+      <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sparkles"></use></svg>
+      <div><strong>小游戏暂时为空。</strong>以后有新的网页小游戏，会放在这里。</div>
     </div>
-
   </div>
 </main>
 
-<div class="modal-backdrop" id="gameModal" role="dialog" aria-modal="true" aria-labelledby="gameModalTitle" hidden>
-  <div class="modal">
-    <div class="modal-head">
-      <div>
-        <p class="modal-kicker">复刻计划</p>
-        <h2 id="gameModalTitle">游戏</h2>
-      </div>
-      <button class="modal-close" type="button" id="gameModalClose" aria-label="关闭">
-        <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg>
-      </button>
-    </div>
-    <div class="modal-cover"><img id="gameModalCover" src="assets/covers/more.svg" alt=""></div>
-    <div id="gameModalBody"></div>
-    <div class="modal-actions" id="gameModalActions">
-      <button class="btn btn-primary" type="button" data-close-modal>知道了</button>
-    </div>
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span>© <span id="year"></span> suao77</span>
+    <span class="footer-quote">stay curious · keep building</span>
   </div>
-</div>
-
-  <script src="assets/script.js?v=8"></script>
-  <script>
-  (function () {
-    var data = {
-      buckshot: {
-        title: 'Buckshot Roulette',
-        cover: 'assets/covers/buckshot.svg',
-        html: '<p><strong>原版：</strong>Windows 桌面游戏，约 443 MB 的独立 exe，画面和音效是它的灵魂。</p>' +
-          '<p><strong>网页复刻方案：</strong>用 TypeScript + Canvas/WebGL 重写核心规则：霰弹枪装填、道具（放大镜、香烟、手锯、啤酒等）、庄家 AI、三局两胜的回合流程。美术重新绘制成深色 gritty 风格，音效用 Web Audio 做。</p>' +
-          '<p><strong>移动端：</strong>竖屏优先，所有操作都是点按，不需要键盘；PC 端同时支持键鼠。</p>' +
-          '<p><strong>预计：</strong>先做 2–3 周的可玩版（规则完整、单套美术），再补动画与音效。原版素材不能直接商用，会使用重绘/自制资源。</p>',
-        actions: '<button class="btn btn-primary" type="button" data-close-modal>知道了</button>'
-      },
-      drunken: {
-        title: 'Drunken Goddess Reflux',
-        cover: 'assets/covers/drunken.svg',
-        html: '<p><strong>原版：</strong>Unreal Engine 打包的 3D 动作游戏（pak/ucas 等资源约 1 GB），依赖引擎渲染与物理。</p>' +
-          '<p><strong>为什么不能直接移植：</strong>UE 项目没有面向浏览器的导出通道，资源格式也不能直接被网页加载，所以只能按玩法重做。</p>' +
-          '<p><strong>网页复刻方案：</strong>用 Three.js/WebGL 做低多边形风格的 3D 版，先还原核心动作、判定和关卡节奏；再做移动端虚拟摇杆与触控按钮。体量大约是 Buckshot 的数倍。</p>' +
-          '<p><strong>路线：</strong>先做 1–2 周的简化原型验证手感，再决定是否投入 1–2 个月做完整版。</p>',
-        actions: '<button class="btn btn-primary" type="button" data-close-modal>知道了</button>'
-      },
-      more: {
-        title: '更多小游戏',
-        cover: 'assets/covers/more.svg',
-        html: '<p>这里会继续放一些轻量、打开就能玩的网页小游戏。如果你有想玩的，直接告诉我。</p>',
-        actions: '<button class="btn btn-primary" type="button" data-close-modal>知道了</button>'
-      }
-    };
-    var modal = document.getElementById('gameModal');
-    var titleEl = document.getElementById('gameModalTitle');
-    var bodyEl = document.getElementById('gameModalBody');
-    var coverEl = document.getElementById('gameModalCover');
-    var actionsEl = document.getElementById('gameModalActions');
-    var lastFocus = null;
-    function openModal(key) {
-      var d = data[key];
-      if (!d) return;
-      titleEl.textContent = d.title;
-      bodyEl.innerHTML = d.html;
-      coverEl.src = d.cover;
-      coverEl.alt = d.title + ' 封面';
-      actionsEl.innerHTML = d.actions;
-      lastFocus = document.activeElement;
-      modal.hidden = false;
-      requestAnimationFrame(function () { modal.classList.add('open'); });
-      document.body.classList.add('modal-open');
-      var closeBtn = document.getElementById('gameModalClose');
-      if (closeBtn) closeBtn.focus();
-    }
-    function closeModal() {
-      modal.classList.remove('open');
-      document.body.classList.remove('modal-open');
-      setTimeout(function () { modal.hidden = true; }, 280);
-      if (lastFocus && lastFocus.focus) lastFocus.focus();
-    }
-    document.querySelectorAll('[data-game]').forEach(function (btn) {
-      btn.addEventListener('click', function () { openModal(btn.getAttribute('data-game')); });
-    });
-    modal.addEventListener('click', function (e) {
-      if (e.target === modal || e.target.closest('[data-close-modal]') || e.target.closest('#gameModalClose')) closeModal();
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !modal.hidden) closeModal();
-    });
-  })();
-  </script>
+</footer>
+<script src="assets/script.js?v=9"></script>
 </body>
 </html>
