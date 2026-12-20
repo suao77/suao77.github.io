@@ -25,6 +25,15 @@
     busy: false,
     cacheWrites: Promise.resolve()
   };
+  var SHA_KEY = 'suao77-admin-file-shas';
+  var shaStore = {};
+  try { shaStore = JSON.parse(localStorage.getItem(SHA_KEY) || '{}') || {}; } catch (e) { shaStore = {}; }
+  function rememberSha(path, sha) {
+    if (!path) return;
+    if (sha) shaStore[path] = sha; else delete shaStore[path];
+    try { localStorage.setItem(SHA_KEY, JSON.stringify(shaStore)); } catch (e) {}
+  }
+  function knownSha(path) { return shaStore[path] || ''; }
 
   /* ---------------- utilities ---------------- */
   function $(id) { return document.getElementById(id); }
@@ -208,41 +217,67 @@
   function contentsPath(path) { return '/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(path); }
   function getRemoteFile(path) {
     return ghRequest('GET', contentsPath(path) + '?ref=' + encodeURIComponent(BRANCH) + '&t=' + Date.now()).then(function (d) {
+      rememberSha(path, d && d.sha);
       return { content: base64ToUtf8(d.content || ''), sha: d.sha || '' };
     });
   }
   function getRemoteSha(path) {
     return ghRequest('GET', contentsPath(path) + '?ref=' + encodeURIComponent(BRANCH) + '&t=' + Date.now()).then(function (d) {
+      rememberSha(path, d && d.sha);
       return d.sha || null;
     }, function (err) {
-      if (err && err.status === 404) return null;
+      if (err && err.status === 404) { rememberSha(path, ''); return null; }
       throw err;
     });
   }
-  function saveRemoteFile(path, text, message) {
-    return getRemoteSha(path).then(function (sha) {
-      var body = { message: message || ('Update ' + path), content: utf8ToBase64(text), branch: BRANCH };
-      if (sha) body.sha = sha;
-      return ghRequest('PUT', contentsPath(path), body);
+  function putContent(path, base64, message, sha) {
+    var body = { message: message || ('Update ' + path), content: base64, branch: BRANCH };
+    if (sha) body.sha = sha;
+    return ghRequest('PUT', contentsPath(path), body).catch(function (err) {
+      if (sha && err && (err.status === 409 || err.status === 422)) {
+        return getRemoteSha(path).then(function (fresh) {
+          var body2 = { message: message || ('Update ' + path), content: base64, branch: BRANCH };
+          if (fresh) body2.sha = fresh;
+          return ghRequest('PUT', contentsPath(path), body2);
+        });
+      }
+      throw err;
     }).then(function (res) {
+      if (res && res.content && res.content.sha) rememberSha(path, res.content.sha);
+      return res;
+    });
+  }
+  function saveRemoteFile(path, text, message) {
+    var known = knownSha(path);
+    var b64 = utf8ToBase64(text);
+    var p = known ? putContent(path, b64, message, known) : getRemoteSha(path).then(function (sha) { return putContent(path, b64, message, sha); });
+    return p.then(function (res) {
       return queueCachePut(path, text).then(function () { return res; });
     });
   }
   function deleteRemoteFile(path, message) {
-    return getRemoteSha(path).then(function (sha) {
+    function doDelete(sha) {
       if (!sha) return null;
-      return ghRequest('DELETE', contentsPath(path), { message: message || ('Delete ' + path), sha: sha, branch: BRANCH });
-    }).then(function (res) {
+      return ghRequest('DELETE', contentsPath(path), { message: message || ('Delete ' + path), sha: sha, branch: BRANCH }).then(function (res) {
+        rememberSha(path, '');
+        return res;
+      });
+    }
+    var known = knownSha(path);
+    var p = known ? doDelete(known).catch(function (err) {
+      if (err && (err.status === 409 || err.status === 422)) return getRemoteSha(path).then(doDelete);
+      throw err;
+    }) : getRemoteSha(path).then(doDelete);
+    return p.then(function (res) {
       if (!res) return res;
       return queueCacheDelete(path).then(function () { return res; });
     });
   }
   function uploadBinaryFile(path, bytes, message) {
-    return getRemoteSha(path).then(function (sha) {
-      var body = { message: message || ('Upload ' + path), content: bytesToBase64(bytes), branch: BRANCH };
-      if (sha) body.sha = sha;
-      return ghRequest('PUT', contentsPath(path), body);
-    }).then(function (res) {
+    var known = knownSha(path);
+    var b64 = bytesToBase64(bytes);
+    var p = known ? putContent(path, b64, message, known) : getRemoteSha(path).then(function (sha) { return putContent(path, b64, message, sha); });
+    return p.then(function (res) {
       return queueCachePut(path, bytes).then(function () { return res; });
     });
   }
@@ -947,7 +982,7 @@
     }).then(function () {
       hideModal('saUploadModal');
       UI.toast('已上传 ' + uploaded.length + ' 个文件，正在刷新…');
-      setTimeout(function () { reloadFresh(); }, 800);
+      reloadFresh();
     }).catch(function (err) {
       setError('saUploadError', err && err.message ? err.message : '上传失败');
     }).then(function () {
@@ -984,7 +1019,7 @@
       });
     }).then(function () {
       UI.toast('已删除 ' + keys.length + ' 个资源，正在刷新…');
-      setTimeout(function () { reloadFresh(); }, 700);
+      reloadFresh();
     }).catch(function (err) {
       UI.toast('删除失败：' + (err && err.message ? err.message : err));
     }).then(function () { state.busy = false; });
@@ -1189,7 +1224,7 @@
         finalizeData(data, kind);
         return saveDataFile(kind, data, 'Create folder ' + folder).then(function () {
           UI.toast('已创建文件夹「' + name + '」，正在刷新…');
-          setTimeout(function () { reloadFresh(); }, 700);
+          reloadFresh();
         });
       }).catch(function (err) {
         UI.toast('创建文件夹失败：' + (err && err.message ? err.message : err));
@@ -1237,7 +1272,7 @@
     finalizeData(data, 'notes');
     return saveRemoteFile('assets/data/notes.js', serializeNotes(data), opts.message || 'Move notes').then(function () {
       UI.toast(opts.toast || '已完成，正在刷新…');
-      setTimeout(function () { reloadFresh(opts.next || undefined); }, 700);
+      reloadFresh(opts.next || undefined);
       return true;
     });
   }
@@ -1383,7 +1418,7 @@
       finalizeData(data, 'notes');
       return saveRemoteFile('assets/data/notes.js', serializeNotes(data), 'Delete folder ' + folder).then(function () {
         UI.toast('已删除文件夹「' + folder + '」，正在刷新…');
-        setTimeout(function () { reloadFresh('notes.html'); }, 700);
+        reloadFresh('notes.html');
       });
     }).catch(function (err) {
       UI.toast('删除文件夹失败：' + (err && err.message ? err.message : err));
@@ -1463,7 +1498,7 @@
         finalizeData(data, 'resources');
         return saveRemoteFile('assets/data/resources.js', serializeResources(data), opts.message || 'Move resources').then(function () {
           UI.toast(opts.toast || '已完成，正在刷新…');
-          setTimeout(function () { reloadFresh(opts.next || undefined); }, 700);
+          reloadFresh(opts.next || undefined);
         });
       });
     }).catch(function (err) {
@@ -1555,7 +1590,7 @@
         finalizeData(data, 'resources');
         return saveRemoteFile('assets/data/resources.js', serializeResources(data), 'Delete folder ' + folder).then(function () {
           UI.toast('已删除文件夹「' + folder + '」，正在刷新…');
-          setTimeout(function () { reloadFresh('resources.html'); }, 700);
+          reloadFresh('resources.html');
         });
       });
     }).catch(function (err) {
@@ -1649,7 +1684,7 @@
             if (!window.confirm('确定删除选中的 ' + keys.length + ' 篇笔记吗？删除后会直接发布到线上。')) return;
             if (state.busy) return;
             state.busy = true;
-            deleteNotesByKeys(keys, function () { setTimeout(function () { reloadFresh(); }, 700); }).then(function () { state.busy = false; });
+            deleteNotesByKeys(keys, function () { reloadFresh(); }).then(function () { state.busy = false; });
           });
         });
       return;
