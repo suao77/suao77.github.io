@@ -476,6 +476,19 @@
           '<div class="sa-modal-actions"><button class="sa-btn" type="button" data-sa-close="folder">取消</button><button class="sa-btn sa-btn-primary" id="saFolderSubmit" type="submit">确定</button></div>' +
         '</form>' +
       '</div>' +
+      '<div class="sa-modal" id="saPickerModal" role="dialog" aria-modal="true" aria-labelledby="saPickerTitle" hidden>' +
+        '<div class="sa-modal-card sa-picker-card">' +
+          '<div class="sa-modal-head">' +
+            '<div><p class="eyebrow" id="saPickerKicker">Move</p><h2 id="saPickerTitle">选择目标文件夹</h2></div>' +
+            '<button class="sa-x" type="button" data-sa-close="picker" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg></button>' +
+          '</div>' +
+          '<p class="sa-desc" id="saPickerDesc"></p>' +
+          '<div class="sa-picker-path" id="saPickerPath">根目录</div>' +
+          '<div class="sa-picker-tree" id="saPickerTree" role="tree"></div>' +
+          '<p class="sa-error" id="saPickerError" hidden></p>' +
+          '<div class="sa-modal-actions"><span class="sa-spacer"></span><button class="sa-btn" type="button" data-sa-close="picker">取消</button><button class="sa-btn sa-btn-primary" id="saPickerConfirm" type="button">选择此文件夹</button></div>' +
+        '</div>' +
+      '</div>' +
       '<div class="sa-modal" id="saEditorModal" role="dialog" aria-modal="true" aria-labelledby="saEditorTitle" hidden>' +
         '<div class="sa-modal-card sa-editor-card">' +
           '<div class="sa-modal-head">' +
@@ -542,18 +555,22 @@
       if (close) {
         var which = close.getAttribute('data-sa-close');
         if (which === 'folder') { closeFolderDialog(null); return; }
+        if (which === 'picker') { closeFolderPicker(null); return; }
         hideModal(which === 'login' ? 'saLoginModal' : which === 'password' ? 'saPasswordModal' : which === 'upload' ? 'saUploadModal' : 'saEditorModal');
         if (which === 'editor') state.editor = null;
         return;
       }
       if (ev.target.classList && ev.target.classList.contains('sa-modal')) {
         if (ev.target.id === 'saFolderModal') { closeFolderDialog(null); return; }
+        if (ev.target.id === 'saPickerModal') { closeFolderPicker(null); return; }
         hideModal(ev.target.id);
         if (ev.target.id === 'saEditorModal') state.editor = null;
       }
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
+      var pickerModal = $('saPickerModal');
+      if (pickerModal && !pickerModal.hidden) { closeFolderPicker(null); return; }
       var folderModal = $('saFolderModal');
       if (folderModal && !folderModal.hidden) { closeFolderDialog(null); return; }
       ['saLoginModal', 'saPasswordModal', 'saEditorModal', 'saUploadModal'].forEach(function (id) {
@@ -575,6 +592,15 @@
     if (pwForm) pwForm.addEventListener('submit', function (ev) { ev.preventDefault(); submitPassword(); });
     var folderForm = $('saFolderForm');
     if (folderForm) folderForm.addEventListener('submit', function (ev) { ev.preventDefault(); submitFolderDialog(); });
+    var pickerConfirm = $('saPickerConfirm');
+    if (pickerConfirm) pickerConfirm.addEventListener('click', function () { closeFolderPicker(pickerSelected); });
+    var pickerTree = $('saPickerTree');
+    if (pickerTree) pickerTree.addEventListener('click', function (ev) {
+      var toggle = ev.target.closest ? ev.target.closest('[data-picker-toggle]') : null;
+      if (toggle) { ev.stopPropagation(); togglePicker(toggle.getAttribute('data-picker-toggle')); return; }
+      var row = ev.target.closest ? ev.target.closest('.sa-tree-row') : null;
+      if (row) selectPicker(row.getAttribute('data-picker-path'));
+    });
 
     var editText = $('saEditText');
     if (editText) {
@@ -1020,6 +1046,126 @@
     }
     closeFolderDialog(value);
   }
+  /* ---------------- installer-style folder picker ---------------- */
+  var pickerResolver = null;
+  var pickerSelected = '';
+  var pickerFolders = [];
+  var pickerExpanded = {};
+  var pickerRootLabel = '根目录';
+
+  function foldersFromSite(site) {
+    var out = [];
+    function walk(node) {
+      if (!node || !node.children) return;
+      node.children.forEach(function (child) {
+        if (child.type !== 'dir') return;
+        if (child.name === 'assets') return;
+        if (child.path) out.push(child.path);
+        walk(child);
+      });
+    }
+    if (site && site.tree) walk(site.tree);
+    return cleanFolderList(out);
+  }
+  function buildFolderTree(folders, rootLabel) {
+    var root = { name: rootLabel, path: '', children: [] };
+    var map = { '': root };
+    folders.slice().sort().forEach(function (f) {
+      var parts = f.split('/');
+      var parent = '';
+      parts.forEach(function (part) {
+        var p = parent ? parent + '/' + part : part;
+        if (!map[p]) {
+          var node = { name: part, path: p, children: [] };
+          (map[parent] || root).children.push(node);
+          map[p] = node;
+        }
+        parent = p;
+      });
+    });
+    (function sort(node) {
+      node.children.sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }); });
+      node.children.forEach(sort);
+    })(root);
+    return root;
+  }
+  function updatePickerPath() {
+    var el = $('saPickerPath');
+    if (!el) return;
+    el.textContent = pickerSelected ? pickerRootLabel + ' / ' + pickerSelected.split('/').join(' / ') : pickerRootLabel;
+  }
+  function renderPickerTree() {
+    var host = $('saPickerTree');
+    if (!host) return;
+    var tree = buildFolderTree(pickerFolders, pickerRootLabel);
+    function rowHtml(node, isRoot) {
+      var hasChildren = node.children.length > 0;
+      var expanded = isRoot ? (pickerExpanded[''] !== false) : !!pickerExpanded[node.path];
+      var selected = pickerSelected === node.path;
+      var html = '<li class="sa-tree-item" role="treeitem" aria-expanded="' + (hasChildren ? (expanded ? 'true' : 'false') : '') + '" aria-selected="' + (selected ? 'true' : 'false') + '">' +
+        '<div class="sa-tree-row' + (selected ? ' selected' : '') + '" data-picker-path="' + esc(node.path) + '">' +
+        '<button class="sa-tree-toggle' + (hasChildren ? '' : ' empty') + '" type="button" data-picker-toggle="' + esc(node.path) + '" aria-label="展开/折叠">' + (hasChildren ? (expanded ? '▾' : '▸') : '') + '</button>' +
+        '<span class="sa-tree-folder-icon" aria-hidden="true">' + (isRoot ? '⌂' : '📁') + '</span>' +
+        '<span class="sa-tree-name">' + esc(node.name) + '</span></div>';
+      if (hasChildren) {
+        html += '<ul class="sa-tree-children"' + (expanded ? '' : ' hidden') + '>' +
+          node.children.map(function (c) { return rowHtml(c, false); }).join('') + '</ul>';
+      }
+      return html + '</li>';
+    }
+    host.innerHTML = '<ul class="sa-tree-list" role="group">' + rowHtml(tree, true) + '</ul>';
+  }
+  function openFolderPicker(opts) {
+    opts = opts || {};
+    ensureModals();
+    return new Promise(function (resolve) {
+      if (pickerResolver) {
+        var old = pickerResolver;
+        pickerResolver = null;
+        old(null);
+      }
+      pickerResolver = resolve;
+      pickerFolders = cleanFolderList(opts.folders || []);
+      pickerRootLabel = opts.rootLabel || '根目录';
+      pickerSelected = opts.initial || '';
+      pickerExpanded = { '': true };
+      if (pickerSelected) {
+        var cur = '';
+        pickerSelected.split('/').forEach(function (p) { cur = cur ? cur + '/' + p : p; pickerExpanded[cur] = true; });
+      }
+      $('saPickerKicker').textContent = opts.kicker || 'Move';
+      $('saPickerTitle').textContent = opts.title || '选择目标文件夹';
+      $('saPickerDesc').textContent = opts.desc || '';
+      $('saPickerConfirm').textContent = opts.confirmText || '选择此文件夹';
+      setError('saPickerError', '');
+      renderPickerTree();
+      updatePickerPath();
+      showModal('saPickerModal');
+    });
+  }
+  function closeFolderPicker(value) {
+    var resolver = pickerResolver;
+    pickerResolver = null;
+    hideModal('saPickerModal');
+    if (resolver) resolver(value);
+  }
+  function togglePicker(path) {
+    var isRoot = path === '';
+    var expanded = isRoot ? (pickerExpanded[''] !== false) : !!pickerExpanded[path];
+    pickerExpanded[path] = !expanded;
+    renderPickerTree();
+  }
+  function selectPicker(path) {
+    pickerSelected = path || '';
+    pickerExpanded[''] = true;
+    if (pickerSelected) {
+      var cur = '';
+      pickerSelected.split('/').forEach(function (p) { cur = cur ? cur + '/' + p : p; pickerExpanded[cur] = true; });
+    }
+    renderPickerTree();
+    updatePickerPath();
+  }
+
   function createFolder(kind) {
     if (!state.active) { showLogin(); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
@@ -1110,17 +1256,16 @@
     var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
     var keys = Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
     if (!keys.length) { UI.toast('请先勾选要移动的笔记'); return; }
-    openFolderDialog({
+    openFolderPicker({
       kicker: 'Move',
       title: '移动笔记',
-      desc: '把选中的 ' + keys.length + ' 篇笔记移动到哪个文件夹？',
-      label: '目标文件夹（留空 = 根目录）',
-      value: currentHashDir(),
-      placeholder: '输入文件夹路径，例如 物理',
-      confirmText: '移动'
-    }).then(function (raw) {
-      if (raw === null) return;
-      var target = normalizeFolderPath(raw);
+      desc: '把选中的 ' + keys.length + ' 篇笔记移动到下面的文件夹：',
+      folders: foldersFromSite(window.SITE_NOTES),
+      rootLabel: '根目录（学习笔记）',
+      initial: currentHashDir(),
+      confirmText: '移动到这里'
+    }).then(function (target) {
+      if (target === null) return;
       var plan = keys.map(function (k) {
         return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
       });
@@ -1136,17 +1281,20 @@
     var folder = currentHashDir();
     if (!folder) { UI.toast('请先进入要移动的文件夹'); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
-    openFolderDialog({
+    var pickerFoldersForMove = foldersFromSite(window.SITE_NOTES).filter(function (f) {
+      return f !== folder && f.indexOf(folder + '/') !== 0;
+    });
+    var initialParent = folder.split('/').slice(0, -1).join('/');
+    openFolderPicker({
       kicker: 'Move folder',
       title: '移动当前文件夹',
-      desc: '把「' + folder + '」移动到哪个父文件夹下？',
-      label: '目标父文件夹（留空 = 根目录）',
-      value: '',
-      placeholder: '留空=根目录，或输入文件夹路径',
-      confirmText: '移动'
-    }).then(function (raw) {
-      if (raw === null) return;
-      var destParent = normalizeFolderPath(raw);
+      desc: '选择把「' + folder + '」移动到哪个父文件夹下：',
+      folders: pickerFoldersForMove,
+      rootLabel: '根目录（学习笔记）',
+      initial: initialParent,
+      confirmText: '移动到这里'
+    }).then(function (destParent) {
+      if (destParent === null) return;
       var base = folder.split('/').pop();
       if (destParent === folder || (destParent && destParent.indexOf(folder + '/') === 0)) {
         UI.toast('不能移动到自身或自己的子文件夹'); return;
@@ -1328,17 +1476,16 @@
     if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return; }
     var keys = api.selectedKeys();
     if (!keys.length) { UI.toast('请先勾选要移动的资源'); return; }
-    openFolderDialog({
+    openFolderPicker({
       kicker: 'Move',
       title: '移动资源',
-      desc: '把选中的 ' + keys.length + ' 个资源移动到哪个文件夹？',
-      label: '目标文件夹（留空 = 根目录）',
-      value: currentHashDir(),
-      placeholder: '输入文件夹路径，例如 资料',
-      confirmText: '移动'
-    }).then(function (raw) {
-      if (raw === null) return;
-      var target = normalizeFolderPath(raw);
+      desc: '把选中的 ' + keys.length + ' 个资源移动到下面的文件夹：',
+      folders: foldersFromSite(window.SITE_RESOURCES),
+      rootLabel: '根目录（资源）',
+      initial: currentHashDir(),
+      confirmText: '移动到这里'
+    }).then(function (target) {
+      if (target === null) return;
       var plan = keys.map(function (k) {
         return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
       });
