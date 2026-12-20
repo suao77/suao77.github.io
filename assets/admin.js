@@ -88,11 +88,16 @@
   function cacheUrlFor(path) {
     return new URL('/' + String(path || '').replace(/^\/+/, ''), location.origin).href;
   }
+  function cacheKeysReady() {
+    var ready = ('serviceWorker' in navigator && navigator.serviceWorker && navigator.serviceWorker.ready)
+      ? navigator.serviceWorker.ready.catch(function () {}) : Promise.resolve();
+    return ready.then(function () { return caches.keys(); });
+  }
   function cachePut(path, body) {
     if (!('caches' in window)) return Promise.resolve();
     var url = cacheUrlFor(path);
     var mime = mimeFor(path);
-    return caches.keys().then(function (keys) {
+    return cacheKeysReady().then(function (keys) {
       return Promise.all(keys.map(function (key) {
         return caches.open(key).then(function (cache) {
           var resp = new Response(body, { status: 200, headers: { 'Content-Type': mime } });
@@ -104,7 +109,7 @@
   function cacheDelete(path) {
     if (!('caches' in window)) return Promise.resolve();
     var url = cacheUrlFor(path);
-    return caches.keys().then(function (keys) {
+    return cacheKeysReady().then(function (keys) {
       return Promise.all(keys.map(function (key) {
         return caches.open(key).then(function (cache) { return cache.delete(url); });
       }));
@@ -478,7 +483,7 @@
             '<button class="sa-x" type="button" data-sa-close="editor" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg></button>' +
           '</div>' +
           '<div class="sa-path-row" id="saEditorPathRow">' +
-            '<label class="sa-field"><span>文件夹（可留空，用 / 分层）</span><input id="saEditDir" type="text" placeholder="例如 数学/导数"></label>' +
+            '<div class="sa-field"><span>所在文件夹</span><div class="sa-path-static" id="saEditDirLabel">根目录</div><input id="saEditDir" type="hidden"></div>' +
             '<label class="sa-field"><span>文件名</span><input id="saEditFile" type="text" placeholder="例如 错题整理.md"></label>' +
           '</div>' +
           '<div class="sa-editor-toolbar">' +
@@ -502,7 +507,7 @@
             '<div><p class="eyebrow">Upload</p><h2 id="saUploadTitle">上传资源</h2></div>' +
             '<button class="sa-x" type="button" data-sa-close="upload" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg></button>' +
           '</div>' +
-          '<label class="sa-field"><span>目标文件夹（可留空，用 / 分层）</span><input id="saUploadFolder" type="text" placeholder="例如 资料/高一"></label>' +
+          '<div class="sa-field"><span>上传到文件夹</span><div class="sa-path-static" id="saUploadFolderLabel">根目录</div><input id="saUploadFolder" type="hidden"></div>' +
           '<label class="sa-upload-pick"><span>选择文件（可一次多个）</span><input id="saUploadFiles" type="file" multiple></label>' +
           '<div class="sa-upload-list" id="saUploadList"></div>' +
           '<p class="sa-error" id="saUploadError" hidden></p>' +
@@ -724,6 +729,7 @@
     $('saEditorEyebrow').textContent = isNote ? 'Note' : 'About';
     $('saEditorPathRow').hidden = !isNote;
     $('saEditDir').value = isNote ? (opts.dir || '') : '';
+    if ($('saEditDirLabel')) $('saEditDirLabel').textContent = isNote && opts.dir ? opts.dir : '根目录';
     $('saEditFile').value = isNote ? (opts.file || '') : '';
     $('saEditText').value = opts.content || '';
     $('saEditPreview').innerHTML = '';
@@ -767,7 +773,12 @@
     setError(errEl, '');
     var path = null;
     if (editor.kind === 'note') {
-      try { path = normalizeNotePath($('saEditDir').value, $('saEditFile').value); }
+      var rawFile = $('saEditFile') ? String($('saEditFile').value || '').trim() : '';
+      if (!rawFile) { setError(errEl, '请填写笔记文件名'); return; }
+      if (rawFile.indexOf('/') >= 0 || rawFile.indexOf(String.fromCharCode(92)) >= 0) {
+        setError(errEl, '文件名不能包含 / 或 ' + String.fromCharCode(92)); return;
+      }
+      try { path = normalizeNotePath($('saEditDir').value, rawFile); }
       catch (err) { setError(errEl, err.message); return; }
     }
     state.busy = true;
@@ -859,6 +870,7 @@
     state.pendingUploadFiles = [];
     if ($('saUploadFiles')) $('saUploadFiles').value = '';
     if ($('saUploadFolder')) $('saUploadFolder').value = currentHashDir();
+    if ($('saUploadFolderLabel')) $('saUploadFolderLabel').textContent = currentHashDir() || '根目录';
     setError('saUploadError', '');
     renderUploadList();
     showModal('saUploadModal');
