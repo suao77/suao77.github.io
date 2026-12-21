@@ -1,9 +1,19 @@
-/* suao77.github.io service worker 鈥?low-traffic runtime cache (only what you actually visit) */
+/* suao77.github.io service worker — cache-first pages/assets, fresh mutable data */
 'use strict';
 
-const VERSION = 'suao77-v26';
+const VERSION = 'suao77-v27';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
+const MUTABLE_PATHS = {
+  '/about.md': true,
+  '/assets/data/notes.js': true,
+  '/assets/data/resources.js': true,
+  '/assets/admin-config.js': true
+};
+const ADMIN_TTL = 10 * 60 * 1000;
+function isMutable(pathname) {
+  return MUTABLE_PATHS[pathname] || pathname.indexOf('/resources/') === 0;
+}
 
 self.addEventListener('install', function () {
   self.skipWaiting();
@@ -12,10 +22,26 @@ self.addEventListener('install', function () {
 self.addEventListener('activate', function (event) {
   event.waitUntil((async function () {
     const keys = await caches.keys();
+    const fresh = await caches.open(CACHE);
+    /* carry over recent admin-written mutable files into the new cache version */
+    for (const key of keys) {
+      if (key === CACHE) continue;
+      const old = await caches.open(key);
+      const requests = await old.keys();
+      for (const req of requests) {
+        const u = new URL(req.url);
+        if (!isMutable(u.pathname)) continue;
+        const res = await old.match(req);
+        if (!res) continue;
+        const ts = Number(res.headers.get('X-Admin-Local') || 0);
+        if (ts && Date.now() - ts < ADMIN_TTL && !(await fresh.match(req))) {
+          await fresh.put(req, res.clone());
+        }
+      }
+    }
     await Promise.all(keys.map(function (k) {
       return k === CACHE ? null : caches.delete(k);
     }));
-    await caches.open(CACHE);
     await self.clients.claim();
   })());
 });
@@ -46,8 +72,30 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* everything: cache-first, fetch+cache only on a miss.
-     Admin saves write the fresh version straight into this cache from the page. */
+  if (isMutable(url.pathname)) {
+    event.respondWith((async function () {
+      const cache = await caches.open(CACHE);
+      const hit = await cache.match(req);
+      const ts = hit ? Number(hit.headers.get('X-Admin-Local') || 0) : 0;
+      if (hit && ts && Date.now() - ts < ADMIN_TTL) {
+        event.waitUntil(fetch(req).then(async function (resp) {
+          if (resp && resp.ok) await cache.put(req, resp.clone());
+        }).catch(function () {}));
+        return hit;
+      }
+      try {
+        const resp = await fetch(req);
+        if (resp && resp.ok) await cache.put(req, resp.clone());
+        return resp;
+      } catch (e) {
+        if (hit) return hit;
+        return new Response('', { status: 504 });
+      }
+    })());
+    return;
+  }
+
+  /* everything else: cache-first, fetch+cache only on a miss. */
   event.respondWith((async function () {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req);
@@ -61,4 +109,3 @@ self.addEventListener('fetch', function (event) {
     }
   })());
 });
-

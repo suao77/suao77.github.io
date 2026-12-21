@@ -109,7 +109,7 @@
     return cacheKeysReady().then(function (keys) {
       return Promise.all(keys.map(function (key) {
         return caches.open(key).then(function (cache) {
-          var resp = new Response(body, { status: 200, headers: { 'Content-Type': mime } });
+          var resp = new Response(body, { status: 200, headers: { 'Content-Type': mime, 'X-Admin-Local': String(Date.now()) } });
           return cache.put(url, resp);
         });
       }));
