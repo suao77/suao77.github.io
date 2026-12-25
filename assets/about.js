@@ -2,14 +2,61 @@
   'use strict';
   var root = document.getElementById('aboutContent');
   if (!root) return;
+  var tree = document.getElementById('aboutTree');
+  var sidebar = document.getElementById('aboutSidebar');
+  var toggle = document.getElementById('aboutSidebarToggle');
+  var backdrop = null;
+  var UI = window.SiteUI || {};
+  function esc(s) {
+    if (UI.escapeHtml) return UI.escapeHtml(s == null ? '' : s);
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; });
+  }
+  function setSidebarOpen(open) {
+    if (!sidebar) return;
+    sidebar.classList.toggle('open', open);
+    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (backdrop) backdrop.hidden = !open;
+    document.body.classList.toggle('sidebar-open', open);
+  }
+  if (sidebar && toggle) {
+    backdrop = document.createElement('div');
+    backdrop.className = 'sidebar-backdrop';
+    backdrop.hidden = true;
+    document.body.appendChild(backdrop);
+    toggle.addEventListener('click', function () { setSidebarOpen(!sidebar.classList.contains('open')); });
+    backdrop.addEventListener('click', function () { setSidebarOpen(false); });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && sidebar.classList.contains('open')) setSidebarOpen(false);
+    });
+  }
   fetch('about.md', { cache: 'no-cache' })
     .then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.text();
     })
     .then(function (md) {
-      if (window.SiteMarkdown) window.SiteMarkdown.mount(root, md);
+      var headings = [];
+      if (window.SiteMarkdown) headings = window.SiteMarkdown.mount(root, md) || [];
       else root.textContent = md;
+      var hs = (headings || []).filter(function (h) { return h.level >= 1 && h.level <= 4 && h.text; });
+      if (!hs.length) {
+        if (toggle) toggle.hidden = true;
+        if (sidebar) sidebar.hidden = true;
+        return;
+      }
+      if (tree) {
+        tree.innerHTML = hs.map(function (h) {
+          return '<a class="toc-link lv-' + Math.max(1, Math.min(4, h.level)) + '" href="#' + h.id + '" data-target="' + h.id + '">' + esc(h.text) + '</a>';
+        }).join('');
+        tree.addEventListener('click', function (ev) {
+          var a = ev.target.closest ? ev.target.closest('.toc-link') : null;
+          if (!a) return;
+          ev.preventDefault();
+          var target = document.getElementById(a.getAttribute('data-target'));
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setSidebarOpen(false);
+        });
+      }
     })
     .catch(function () {
       root.innerHTML = '<p>加载失败</p>';

@@ -142,7 +142,7 @@
         s1.src = 'assets/admin-config.js';
         s1.onload = function () {
           var s2 = document.createElement('script');
-          s2.src = 'assets/admin.js?v=13';
+          s2.src = 'assets/admin.js?v=14';
           s2.onload = function () { resolve(); };
           s2.onerror = function () { resolve(); };
           document.body.appendChild(s2);

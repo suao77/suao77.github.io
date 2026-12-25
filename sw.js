@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — cache-first pages/assets, fresh mutable data */
 'use strict';
 
-const VERSION = 'suao77-v29';
+const VERSION = 'suao77-v31';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 const MUTABLE_PATHS = {
@@ -23,22 +23,6 @@ self.addEventListener('activate', function (event) {
   event.waitUntil((async function () {
     const keys = await caches.keys();
     const fresh = await caches.open(CACHE);
-    /* carry over recent admin-written mutable files into the new cache version */
-    for (const key of keys) {
-      if (key === CACHE) continue;
-      const old = await caches.open(key);
-      const requests = await old.keys();
-      for (const req of requests) {
-        const u = new URL(req.url);
-        if (!isMutable(u.pathname)) continue;
-        const res = await old.match(req);
-        if (!res) continue;
-        const ts = Number(res.headers.get('X-Admin-Local') || 0);
-        if (ts && Date.now() - ts < ADMIN_TTL && !(await fresh.match(req))) {
-          await fresh.put(req, res.clone());
-        }
-      }
-    }
     await Promise.all(keys.map(function (k) {
       return k === CACHE ? null : caches.delete(k);
     }));
@@ -78,13 +62,13 @@ self.addEventListener('fetch', function (event) {
       const hit = await cache.match(req);
       const ts = hit ? Number(hit.headers.get('X-Admin-Local') || 0) : 0;
       if (hit && ts && Date.now() - ts < ADMIN_TTL) {
-        event.waitUntil(fetch(req).then(async function (resp) {
+        event.waitUntil(fetch(req, { cache: 'no-store' }).then(async function (resp) {
           if (resp && resp.ok) await cache.put(req, resp.clone());
         }).catch(function () {}));
         return hit;
       }
       try {
-        const resp = await fetch(req);
+        const resp = await fetch(req, { cache: 'no-store' });
         if (resp && resp.ok) await cache.put(req, resp.clone());
         return resp;
       } catch (e) {

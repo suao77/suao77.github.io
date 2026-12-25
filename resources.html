@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#090b11">
   <link rel="icon" href="assets/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
-  <link rel="stylesheet" href="assets/style.css?v=17">
+  <link rel="stylesheet" href="assets/style.css?v=18">
   <script>(function(){var t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';document.documentElement.dataset.theme=t;})();</script>
 </head>
 <body data-page="resources">
@@ -71,13 +71,16 @@
         <p class="sidebar-title"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>目录</p>
         <nav id="resTree"></nav>
       </aside>
-      <section class="notes-main" id="resMain" aria-live="polite"></section>
+      <div class="notes-main-col">
+        <div id="resAdminSlot"></div>
+        <section class="notes-main" id="resMain" aria-live="polite"></section>
+      </div>
     </div>
   </div>
 </main>
 
-<script src="assets/script.js?v=14"></script>
-<script src="assets/data/resources.js"></script>
+<script src="assets/script.js?v=15"></script>
+<script src="assets/data/resources.js?v=30"></script>
 <script src="assets/resources.js?v=12"></script>
 </body>
 </html>

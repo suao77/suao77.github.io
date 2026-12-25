@@ -512,6 +512,16 @@
           '<div class="sa-modal-actions"><button class="sa-btn" type="button" data-sa-close="folder">取消</button><button class="sa-btn sa-btn-primary" id="saFolderSubmit" type="submit">确定</button></div>' +
         '</form>' +
       '</div>' +
+      '<div class="sa-modal" id="saConfirmModal" role="dialog" aria-modal="true" aria-labelledby="saConfirmTitle" hidden>' +
+        '<div class="sa-modal-card sa-confirm-card">' +
+          '<div class="sa-modal-head">' +
+            '<div><p class="eyebrow" id="saConfirmKicker">Confirm</p><h2 id="saConfirmTitle">确认</h2></div>' +
+            '<button class="sa-x" type="button" data-sa-close="confirm" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg></button>' +
+          '</div>' +
+          '<p class="sa-desc" id="saConfirmDesc"></p>' +
+          '<div class="sa-modal-actions"><span class="sa-spacer"></span><button class="sa-btn" type="button" data-sa-close="confirm">取消</button><button class="sa-btn sa-btn-primary" id="saConfirmOk" type="button">确定</button></div>' +
+        '</div>' +
+      '</div>' +
       '<div class="sa-modal" id="saPickerModal" role="dialog" aria-modal="true" aria-labelledby="saPickerTitle" hidden>' +
         '<div class="sa-modal-card sa-picker-card">' +
           '<div class="sa-modal-head">' +
@@ -591,6 +601,7 @@
       var close = ev.target.closest ? ev.target.closest('[data-sa-close]') : null;
       if (close) {
         var which = close.getAttribute('data-sa-close');
+        if (which === 'confirm') { closeConfirmDialog(false); return; }
         if (which === 'folder') { closeFolderDialog(null); return; }
         if (which === 'picker') { closeFolderPicker(null); return; }
         hideModal(which === 'login' ? 'saLoginModal' : which === 'password' ? 'saPasswordModal' : which === 'upload' ? 'saUploadModal' : 'saEditorModal');
@@ -598,6 +609,7 @@
         return;
       }
       if (ev.target.classList && ev.target.classList.contains('sa-modal')) {
+        if (ev.target.id === 'saConfirmModal') { closeConfirmDialog(false); return; }
         if (ev.target.id === 'saFolderModal') { closeFolderDialog(null); return; }
         if (ev.target.id === 'saPickerModal') { closeFolderPicker(null); return; }
         hideModal(ev.target.id);
@@ -606,6 +618,8 @@
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
+      var confirmModal = $('saConfirmModal');
+      if (confirmModal && !confirmModal.hidden) { closeConfirmDialog(false); return; }
       var pickerModal = $('saPickerModal');
       if (pickerModal && !pickerModal.hidden) { closeFolderPicker(null); return; }
       var folderModal = $('saFolderModal');
@@ -631,6 +645,8 @@
     if (folderForm) folderForm.addEventListener('submit', function (ev) { ev.preventDefault(); submitFolderDialog(); });
     var pickerConfirm = $('saPickerConfirm');
     if (pickerConfirm) pickerConfirm.addEventListener('click', function () { closeFolderPicker(pickerSelected); });
+    var confirmOk = $('saConfirmOk');
+    if (confirmOk) confirmOk.addEventListener('click', function () { closeConfirmDialog(true); });
     var pickerTree = $('saPickerTree');
     if (pickerTree) pickerTree.addEventListener('click', function (ev) {
       var toggle = ev.target.closest ? ev.target.closest('[data-picker-toggle]') : null;
@@ -789,7 +805,7 @@
     state.editor = { kind: opts.kind, key: opts.key || null, content: opts.content || '' };
     var isNote = opts.kind === 'note';
     var noteTitle = opts.title || (opts.file ? stripExt(opts.file) : '');
-    $('saEditorTitle').textContent = isNote ? (opts.key ? '编辑笔记' : '新建笔记') : '编辑关于我';
+    $('saEditorTitle').textContent = opts.key ? '编辑' : (isNote ? '新建笔记' : '编辑');
     $('saEditorEyebrow').textContent = isNote ? 'Note' : 'About';
     $('saEditorPathRow').hidden = !isNote;
     $('saEditDir').value = isNote ? (opts.dir || '') : '';
@@ -903,11 +919,12 @@
       UI.toast('删除失败：' + (err && err.message ? err.message : err));
     });
   }
-  function deleteEditorItem() {
+  async function deleteEditorItem() {
     if (!state.active || !state.editor || state.busy) return;
     var editor = state.editor;
     if (editor.kind !== 'note' || !editor.key) return;
-    if (!window.confirm('确定删除这篇笔记「' + baseName(editor.key) + '」吗？删除后会直接发布到线上。')) return;
+    var ok = await confirmDialog({ kicker: 'Delete note', title: '删除笔记', desc: '确定删除这篇笔记「' + baseName(editor.key) + '」吗？删除后会直接发布到线上。', confirmText: '删除', danger: true });
+    if (!ok) return;
     state.busy = true;
     setEditorBusy(true, '删除中…');
     deleteNotesByKeys([editor.key], function () {
@@ -998,13 +1015,13 @@
       if (btn) { btn.disabled = false; btn.textContent = '开始上传'; }
     });
   }
-  function deleteSelectedResources() {
+  async function deleteSelectedResources() {
     if (!state.active) { showLogin(); return; }
     var api = window.SiteResourcesAdmin;
     if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return; }
     var keys = api.selectedKeys();
     if (!keys.length) { UI.toast('请先勾选要删除的资源'); return; }
-    if (!window.confirm('确定删除选中的 ' + keys.length + ' 个资源吗？文件会从线上仓库删除。')) return;
+    if (!(await confirmDialog({ kicker: 'Delete', title: '删除资源', desc: '确定删除选中的 ' + keys.length + ' 个资源吗？文件会从线上仓库删除。', confirmText: '删除', danger: true }))) return;
     if (state.busy) return;
     state.busy = true;
     getRemoteFile('assets/data/resources.js').then(function (f) {
@@ -1209,6 +1226,30 @@
     updatePickerPath();
   }
 
+  var confirmResolver = null;
+  function confirmDialog(opts) {
+    ensureModals();
+    return new Promise(function (resolve) {
+      if (confirmResolver) { var old = confirmResolver; confirmResolver = null; old(false); }
+      confirmResolver = resolve;
+      opts = opts || {};
+      $('saConfirmKicker').textContent = opts.kicker || 'Confirm';
+      $('saConfirmTitle').textContent = opts.title || '确认';
+      $('saConfirmDesc').textContent = opts.desc || '';
+      var ok = $('saConfirmOk');
+      ok.textContent = opts.confirmText || '确定';
+      ok.className = 'sa-btn ' + (opts.danger ? 'sa-btn-danger' : 'sa-btn-primary');
+      showModal('saConfirmModal');
+      setTimeout(function () { try { ok.focus(); } catch (e) {} }, 30);
+    });
+  }
+  function closeConfirmDialog(value) {
+    var resolver = confirmResolver;
+    confirmResolver = null;
+    hideModal('saConfirmModal');
+    if (resolver) resolver(!!value);
+  }
+
   function createFolder(kind) {
     if (!state.active) { showLogin(); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
@@ -1307,9 +1348,9 @@
       rootLabel: '根目录（学习笔记）',
       initial: currentHashDir(),
       confirmText: '移动到这里'
-    }).then(function (target) {
+    }).then(async function (target) {
       if (target === null) return;
-      if (!window.confirm('确定把选中的 ' + keys.length + ' 篇笔记移动到「' + (target || '根目录') + '」吗？')) return;
+      if (!(await confirmDialog({ kicker: 'Move', title: '移动笔记', desc: '确定把选中的 ' + keys.length + ' 篇笔记移动到「' + (target || '根目录') + '」吗？', confirmText: '移动' }))) return;
       var plan = keys.map(function (k) {
         return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
       });
@@ -1337,7 +1378,7 @@
       rootLabel: '根目录（学习笔记）',
       initial: initialParent,
       confirmText: '移动到这里'
-    }).then(function (destParent) {
+    }).then(async function (destParent) {
       if (destParent === null) return;
       var base = folder.split('/').pop();
       if (destParent === folder || (destParent && destParent.indexOf(folder + '/') === 0)) {
@@ -1345,7 +1386,7 @@
       }
       var newFolder = destParent ? destParent + '/' + base : base;
       if (newFolder === folder) { UI.toast('位置没有变化'); return; }
-      if (!window.confirm('确定把文件夹「' + folder + '」移动到「' + (destParent || '根目录') + '」吗？')) return;
+      if (!(await confirmDialog({ kicker: 'Move', title: '移动文件夹', desc: '确定把文件夹「' + folder + '」移动到「' + (destParent || '根目录') + '」吗？', confirmText: '移动' }))) return;
       state.busy = true;
       loadDataFile('notes').then(function (pair) {
         var data = pair.data;
@@ -1386,11 +1427,11 @@
       placeholder: '文件夹名称',
       confirmText: '重命名',
       validate: validateFolderName
-    }).then(function (name) {
+    }).then(async function (name) {
       if (name === null) return;
       var newFolder = parent ? parent + '/' + name : name;
       if (newFolder === folder) return;
-      if (!window.confirm('确定把文件夹「' + folder + '」重命名为「' + name + '」吗？')) return;
+      if (!(await confirmDialog({ kicker: 'Rename', title: '重命名文件夹', desc: '确定把文件夹「' + folder + '」重命名为「' + name + '」吗？', confirmText: '重命名' }))) return;
       state.busy = true;
       loadDataFile('notes').then(function (pair) {
         var data = pair.data;
@@ -1414,13 +1455,13 @@
       }).then(function () { state.busy = false; });
     });
   }
-  function deleteNotesAction() {
+  async function deleteNotesAction() {
     if (!state.active) { showLogin(); return; }
     var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
     var keys = Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
     if (!keys.length) { deleteCurrentNotesFolder(); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
-    if (!window.confirm('确定删除选中的 ' + keys.length + ' 篇笔记吗？删除后会直接发布到线上。')) return;
+    if (!(await confirmDialog({ kicker: 'Delete', title: '删除笔记', desc: '确定删除选中的 ' + keys.length + ' 篇笔记吗？删除后会直接发布到线上。', confirmText: '删除', danger: true }))) return;
     state.busy = true;
     deleteNotesByKeys(keys, function () { reloadFresh(); }).then(function () { state.busy = false; });
   }
@@ -1430,10 +1471,10 @@
     if (!folder) { UI.toast('请先进入要删除的文件夹'); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
     state.busy = true;
-    loadDataFile('notes').then(function (pair) {
+    loadDataFile('notes').then(async function (pair) {
       var data = pair.data;
       var keys = keysUnderFolder(data.files, folder);
-      if (!window.confirm('确定删除文件夹「' + folder + '」' + (keys.length ? '及其中的 ' + keys.length + ' 篇笔记' : '（空文件夹）') + '吗？操作会直接发布到线上。')) return null;
+      if (!(await confirmDialog({ kicker: 'Delete folder', title: '删除文件夹', desc: '确定删除文件夹「' + folder + '」' + (keys.length ? '及其中的 ' + keys.length + ' 篇笔记' : '（空文件夹）') + '吗？操作会直接发布到线上。', confirmText: '删除', danger: true }))) return null;
       keys.forEach(function (k) { delete data.files[k]; });
       data.folders = data.folders.filter(function (f) { return f !== folder && f.indexOf(folder + '/') !== 0; });
       finalizeData(data, 'notes');
@@ -1547,9 +1588,9 @@
       rootLabel: '根目录（资源）',
       initial: currentHashDir(),
       confirmText: '移动到这里'
-    }).then(function (target) {
+    }).then(async function (target) {
       if (target === null) return;
-      if (!window.confirm('确定把选中的 ' + keys.length + ' 个资源移动到「' + (target || '根目录') + '」吗？')) return;
+      if (!(await confirmDialog({ kicker: 'Move', title: '移动资源', desc: '确定把选中的 ' + keys.length + ' 个资源移动到「' + (target || '根目录') + '」吗？', confirmText: '移动' }))) return;
       var plan = keys.map(function (k) {
         return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
       });
@@ -1577,7 +1618,7 @@
       rootLabel: '根目录（资源）',
       initial: initialParent,
       confirmText: '移动到这里'
-    }).then(function (destParent) {
+    }).then(async function (destParent) {
       if (destParent === null) return;
       var base = folder.split('/').pop();
       if (destParent === folder || (destParent && destParent.indexOf(folder + '/') === 0)) {
@@ -1585,7 +1626,7 @@
       }
       var newFolder = destParent ? destParent + '/' + base : base;
       if (newFolder === folder) { UI.toast('位置没有变化'); return; }
-      if (!window.confirm('确定把文件夹「' + folder + '」移动到「' + (destParent || '根目录') + '」吗？')) return;
+      if (!(await confirmDialog({ kicker: 'Move', title: '移动文件夹', desc: '确定把文件夹「' + folder + '」移动到「' + (destParent || '根目录') + '」吗？', confirmText: '移动' }))) return;
       applyResourceMove([], {
         moveFrom: folder,
         moveTo: newFolder,
@@ -1617,11 +1658,11 @@
       placeholder: '文件夹名称',
       confirmText: '重命名',
       validate: validateFolderName
-    }).then(function (name) {
+    }).then(async function (name) {
       if (name === null) return;
       var newFolder = parent ? parent + '/' + name : name;
       if (newFolder === folder) return;
-      if (!window.confirm('确定把文件夹「' + folder + '」重命名为「' + name + '」吗？')) return;
+      if (!(await confirmDialog({ kicker: 'Rename', title: '重命名文件夹', desc: '确定把文件夹「' + folder + '」重命名为「' + name + '」吗？', confirmText: '重命名' }))) return;
       applyResourceMove([], {
         renameFrom: folder,
         renameTo: newFolder,
@@ -1650,10 +1691,10 @@
     if (!folder) { UI.toast('请先进入要删除的文件夹'); return; }
     if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
     state.busy = true;
-    loadDataFile('resources').then(function (pair) {
+    loadDataFile('resources').then(async function (pair) {
       var data = pair.data;
       var keys = keysUnderFolder(data.files, folder);
-      if (!window.confirm('确定删除文件夹「' + folder + '」' + (keys.length ? '及其中的 ' + keys.length + ' 个资源文件' : '（空文件夹）') + '吗？操作会直接发布到线上。')) return null;
+      if (!(await confirmDialog({ kicker: 'Delete folder', title: '删除文件夹', desc: '确定删除文件夹「' + folder + '」' + (keys.length ? '及其中的 ' + keys.length + ' 个资源文件' : '（空文件夹）') + '吗？操作会直接发布到线上。', confirmText: '删除', danger: true }))) return null;
       var chain = Promise.resolve();
       keys.forEach(function (k) {
         chain = chain.then(function () {
@@ -1689,12 +1730,12 @@
       el.remove();
     });
   }
-  function addAdminBar(afterEl, html, bind) {
+  function addAdminBar(container, html, bind) {
     var bar = document.createElement('div');
     bar.className = 'sa-admin-bar';
     bar.setAttribute('data-sa-injected', '1');
-    bar.innerHTML = '<span class="sa-admin-bar-label">管理员</span>' + html;
-    afterEl.insertAdjacentElement('afterend', bar);
+    bar.innerHTML = html;
+    container.appendChild(bar);
     if (bind) bind(bar);
     return bar;
   }
@@ -1725,9 +1766,9 @@
       return;
     }
     if (page === 'notes' && !noteReader) {
-      var toolbar = document.querySelector('.toolbar');
-      if (!toolbar) return;
-      addAdminBar(toolbar,
+      var noteSlot = document.getElementById('notesAdminSlot');
+      if (!noteSlot) return;
+      addAdminBar(noteSlot,
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-new-note><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建笔记</button>' +
         '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
         '<button class="sa-btn" type="button" data-admin-move-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动</button>' +
@@ -1756,9 +1797,9 @@
       return;
     }
     if (page === 'resources') {
-      var rtoolbar = document.querySelector('.toolbar');
-      if (!rtoolbar) return;
-      addAdminBar(rtoolbar,
+      var resSlot = document.getElementById('resAdminSlot');
+      if (!resSlot) return;
+      addAdminBar(resSlot,
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-upload><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-upload"></use></svg>上传文件</button>' +
         '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
         '<button class="sa-btn" type="button" data-admin-move-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动</button>' +
@@ -1779,34 +1820,24 @@
       return;
     }
     if (noteReader || page === 'note') {
-      var rt = document.querySelector('.reader-toolbar');
-      if (!rt) return;
+      var noteSlot = document.getElementById('noteAdminSlot');
+      if (!noteSlot) return;
+      var key = new URLSearchParams(location.search).get('note') || '';
+      var files = (window.SITE_NOTES && window.SITE_NOTES.files) || {};
+      if (!files[key]) return;
       var editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'sa-btn sa-btn-edit';
-      editBtn.setAttribute('data-sa-injected', '1');
-      editBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>编辑笔记';
-      var key = new URLSearchParams(location.search).get('note') || '';
-      var files = (window.SITE_NOTES && window.SITE_NOTES.files) || {};
-      if (!files[key]) { editBtn.remove(); return; }
+      editBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>编辑';
       editBtn.addEventListener('click', function () { openExistingNoteEditor(key); });
-      var actions = rt.querySelector('.sa-reader-actions');
-      if (!actions) {
-        var tocBtn = rt.querySelector('.toc-toggle');
-        actions = document.createElement('div');
-        actions.className = 'sa-reader-actions';
-        actions.setAttribute('data-sa-injected', '1');
-        if (tocBtn) { tocBtn.parentNode.insertBefore(actions, tocBtn); actions.appendChild(tocBtn); }
-        else rt.appendChild(actions);
-      }
-      actions.appendChild(editBtn);
+      addAdminBar(noteSlot, '', function (bar) { bar.appendChild(editBtn); });
       return;
     }
     if (page === 'about') {
-      var atoolbar = document.querySelector('.toolbar');
-      if (!atoolbar) return;
-      addAdminBar(atoolbar,
-        '<button class="sa-btn sa-btn-primary" type="button" data-admin-edit-about><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>编辑关于我</button>',
+      var aboutSlot = document.getElementById('aboutAdminSlot');
+      if (!aboutSlot) return;
+      addAdminBar(aboutSlot,
+        '<button class="sa-btn" type="button" data-admin-edit-about><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>编辑</button>',
         function (bar) {
           var b = bar.querySelector('[data-admin-edit-about]');
           if (b) b.addEventListener('click', openAboutEditor);
