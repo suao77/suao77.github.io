@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — cache-first pages/assets, fresh mutable data */
 'use strict';
 
-const VERSION = 'suao77-v31';
+const VERSION = 'suao77-v32';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 const MUTABLE_PATHS = {
@@ -43,13 +43,13 @@ self.addEventListener('fetch', function (event) {
     const key = ORIGIN + (url.pathname === '/' ? '/index.html' : url.pathname);
     event.respondWith((async function () {
       const cache = await caches.open(CACHE);
-      const hit = await cache.match(key);
-      if (hit) return hit;
       try {
-        const resp = await fetch(req);
+        const resp = await fetch(req, { cache: 'no-store' });
         if (resp && resp.ok) await cache.put(key, resp.clone());
         return resp;
       } catch (e) {
+        const hit = await cache.match(key);
+        if (hit) return hit;
         return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       }
     })());
@@ -58,20 +58,11 @@ self.addEventListener('fetch', function (event) {
 
   if (isMutable(url.pathname)) {
     event.respondWith((async function () {
-      const cache = await caches.open(CACHE);
-      const hit = await cache.match(req);
-      const ts = hit ? Number(hit.headers.get('X-Admin-Local') || 0) : 0;
-      if (hit && ts && Date.now() - ts < ADMIN_TTL) {
-        event.waitUntil(fetch(req, { cache: 'no-store' }).then(async function (resp) {
-          if (resp && resp.ok) await cache.put(req, resp.clone());
-        }).catch(function () {}));
-        return hit;
-      }
       try {
-        const resp = await fetch(req, { cache: 'no-store' });
-        if (resp && resp.ok) await cache.put(req, resp.clone());
-        return resp;
+        return await fetch(req, { cache: 'no-store' });
       } catch (e) {
+        const cache = await caches.open(CACHE);
+        const hit = await cache.match(ORIGIN + url.pathname);
         if (hit) return hit;
         return new Response('', { status: 504 });
       }
