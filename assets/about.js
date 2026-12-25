@@ -29,7 +29,7 @@
       if (ev.key === 'Escape' && sidebar.classList.contains('open')) setSidebarOpen(false);
     });
   }
-  fetch('about.md', { cache: 'no-cache' })
+  fetch('about.md?ts=' + Date.now(), { cache: 'no-store' })
     .then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.text();
