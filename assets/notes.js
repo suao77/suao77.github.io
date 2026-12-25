@@ -13,12 +13,20 @@
   if (!data || !main) return;
 
   var files = data.files || {};
-  var keys = Object.keys(files);
+  var allKeys = Object.keys(files);
+  var keys = allKeys.slice();
   var rootName = data.rootName || '笔记';
   var UI = window.SiteUI || { escapeHtml: function (s) { return String(s); }, formatDate: function () { return ''; } };
 
   function esc(s) { return UI.escapeHtml(s == null ? '' : s); }
   function isAdmin() { return !!(window.SiteAdmin && window.SiteAdmin.isActive && window.SiteAdmin.isActive()); }
+  function refreshKeys() {
+    keys = allKeys.filter(function (k) {
+      var f = files[k] || {};
+      return !f.private || isAdmin();
+    });
+    if (totalEl) totalEl.textContent = String(keys.length);
+  }
   function norm(s) { return String(s == null ? '' : s).toLowerCase(); }
   function prune(node) {
     if (!node || node.type !== 'dir') return null;
@@ -35,7 +43,7 @@
   (function countDirs(node) {
     (node.children || []).forEach(function (c) { folderCount++; countDirs(c); });
   })(tree);
-  if (totalEl) totalEl.textContent = String(keys.length);
+  refreshKeys();
   if (folderEl) folderEl.textContent = String(folderCount);
 
   function filesInDir(dir) {
@@ -177,7 +185,7 @@
         '<span class="file-title">' + hi(title, q) + '</span>' +
         '<span class="file-excerpt">' + hi(excerpt, q) + '</span>' +
       '</span>' +
-      '<span class="file-meta"><span class="file-tag">' + metaDir + (f.words || 0) + ' 字</span><span>' + UI.formatDate(f.modifiedAt) + '</span></span>' +
+      '<span class="file-meta">' + (f.private ? '<span class="private-badge">私密</span>' : '') + '<span class="file-tag">' + metaDir + (f.words || 0) + ' 字</span><span>' + UI.formatDate(f.modifiedAt) + '</span></span>' +
       '<svg class="icon file-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>' +
     '</a>';
     if (isAdmin()) {
@@ -240,6 +248,7 @@
   }
 
   function renderAll() {
+    refreshKeys();
     if (backLink) {
       if (!currentDir) {
         backLink.href = 'index.html';
@@ -361,7 +370,7 @@
     if (clearBtn) clearBtn.hidden = true;
     renderAll();
   });
-  document.addEventListener('siteadmin:change', function () { renderAll(); });
+  document.addEventListener('siteadmin:change', function () { refreshKeys(); renderAll(); });
   currentDir = readHashDir();
   renderAll();
 })();

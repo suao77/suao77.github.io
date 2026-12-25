@@ -20,6 +20,7 @@
   var params = new URLSearchParams(location.search);
   var key = params.get('note') || '';
   var f = files[key];
+  function isAdmin() { return !!(window.SiteAdmin && window.SiteAdmin.isActive && window.SiteAdmin.isActive()); }
 
   function showEmpty(title, text) {
     if (titleEl) titleEl.textContent = title;
@@ -35,9 +36,23 @@
     '</div>';
   }
 
+  function whenAdminReady(fn) {
+    var token = false;
+    try {
+      token = !!(sessionStorage.getItem('suao77-admin-token') || localStorage.getItem('suao77-admin-token-remember'));
+    } catch (e) {}
+    if (!token || window.SiteAdmin || !window.SiteAdminLoader) { fn(); return; }
+    window.SiteAdminLoader(function () { fn(); });
+  }
+  whenAdminReady(function () {
   if (!f) {
     showEmpty('没有找到这篇笔记', '');
     document.title = '未找到笔记 · suao77';
+    return;
+  }
+  if (f.private && !isAdmin()) {
+    showEmpty('私密笔记', '这篇笔记仅管理员登录后可见。');
+    document.title = '私密笔记 · suao77';
     return;
   }
 
@@ -97,7 +112,7 @@
   }
 
   /* prev / next in the same order as the data file */
-  var keys = Object.keys(files);
+  var keys = Object.keys(files).filter(function (k) { return isAdmin() || !(files[k] || {}).private; });
   var idx = keys.indexOf(key);
   var prevKey = idx > 0 ? keys[idx - 1] : null;
   var nextKey = idx >= 0 && idx < keys.length - 1 ? keys[idx + 1] : null;
@@ -147,4 +162,6 @@
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
   updateOnScroll();
+  document.addEventListener('siteadmin:change', function () { location.reload(); });
+  });
 })();

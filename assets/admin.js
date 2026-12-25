@@ -851,8 +851,11 @@
         data.files = data.files || {};
         foldersOf(data);
         if (editor.key !== path && data.files[path]) throw new Error('已经存在同名笔记：' + path);
+        var oldPrivate = !!(editor.key && data.files[editor.key] && data.files[editor.key].private);
         if (editor.key && editor.key !== path) delete data.files[editor.key];
-        data.files[path] = buildNoteRecord(path, content);
+        var newRec = buildNoteRecord(path, content);
+        if (oldPrivate) newRec.private = true;
+        data.files[path] = newRec;
         finalizeData(data, 'notes');
         return saveRemoteFile('assets/data/notes.js', serializeNotes(data), (editor.key ? 'Update note ' : 'Add note ') + path);
       });
@@ -1598,6 +1601,42 @@
     }).then(function () { state.busy = false; });
   }
 
+  function setPrivateState(kind, keys, makePrivate) {
+    if (!state.active) { showLogin(); return; }
+    if (!keys || !keys.length) {
+      UI.toast('请先勾选要操作的' + (kind === 'notes' ? '笔记' : '资源'));
+      return;
+    }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    state.busy = true;
+    loadDataFile(kind).then(function (pair) {
+      var data = pair.data;
+      var changed = 0;
+      keys.forEach(function (k) {
+        var rec = data.files[k];
+        if (!rec) return;
+        if (makePrivate) {
+          if (rec.private !== true) { rec.private = true; changed++; }
+        } else if (rec.private) {
+          delete rec.private;
+          changed++;
+        }
+      });
+      if (!changed) {
+        UI.toast('选中的内容已经是' + (makePrivate ? '私密' : '公开') + '状态');
+        return;
+      }
+      finalizeData(data, kind);
+      var msg = (makePrivate ? 'Make private: ' : 'Make public: ') + keys.join(', ');
+      return saveDataFile(kind, data, msg).then(function () {
+        UI.toast('已' + (makePrivate ? '设为私密' : '取消私密') + ' ' + changed + ' 项，正在刷新…');
+        reloadFresh();
+      });
+    }).catch(function (err) {
+      UI.toast('操作失败：' + (err && err.message ? err.message : err));
+    }).then(function () { state.busy = false; });
+  }
+
   /* ---------------- inject controls into normal pages ---------------- */
   function removePageControls() {
     var nodes = document.querySelectorAll('[data-sa-injected]');
@@ -1654,6 +1693,8 @@
         '<button class="sa-btn" type="button" data-admin-move-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动当前文件夹</button>' +
         '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名当前文件夹</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除当前文件夹</button>' +
+        '<button class="sa-btn" type="button" data-admin-private-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>设为私密</button>' +
+        '<button class="sa-btn" type="button" data-admin-public-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>取消私密</button>' +
         '<button class="sa-btn" type="button" data-admin-select-all><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-check"></use></svg>全选当前页</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除选中</button>',
         function (bar) {
@@ -1669,6 +1710,22 @@
           if (rnBtn) rnBtn.addEventListener('click', renameCurrentNotesFolder);
           var dfBtn = bar.querySelector('[data-admin-delete-folder]');
           if (dfBtn) dfBtn.addEventListener('click', deleteCurrentNotesFolder);
+          function selectedNoteKeys() {
+            var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
+            return Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
+          }
+          var privBtn = bar.querySelector('[data-admin-private-notes]');
+          if (privBtn) privBtn.addEventListener('click', function () {
+            var keys = selectedNoteKeys();
+            if (!keys.length) { UI.toast('请先勾选要设为私密的笔记'); return; }
+            setPrivateState('notes', keys, true);
+          });
+          var pubBtn = bar.querySelector('[data-admin-public-notes]');
+          if (pubBtn) pubBtn.addEventListener('click', function () {
+            var keys = selectedNoteKeys();
+            if (!keys.length) { UI.toast('请先勾选要取消私密的笔记'); return; }
+            setPrivateState('notes', keys, false);
+          });
           var selBtn = bar.querySelector('[data-admin-select-all]');
           if (selBtn) selBtn.addEventListener('click', function () {
             var boxes = document.querySelectorAll('#notesMain input[data-sa-check]');
@@ -1698,6 +1755,8 @@
         '<button class="sa-btn" type="button" data-admin-move-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动到…</button>' +
         '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名当前文件夹</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除当前文件夹</button>' +
+        '<button class="sa-btn" type="button" data-admin-private-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>设为私密</button>' +
+        '<button class="sa-btn" type="button" data-admin-public-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>取消私密</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除选中</button>',
         function (bar) {
           var up = bar.querySelector('[data-admin-upload]');
@@ -1710,6 +1769,23 @@
           if (rnBtn) rnBtn.addEventListener('click', renameCurrentResourcesFolder);
           var dfBtn = bar.querySelector('[data-admin-delete-folder]');
           if (dfBtn) dfBtn.addEventListener('click', deleteCurrentResourcesFolder);
+          function selectedResourceKeys() {
+            var api = window.SiteResourcesAdmin;
+            if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return []; }
+            return api.selectedKeys();
+          }
+          var privBtn = bar.querySelector('[data-admin-private-res]');
+          if (privBtn) privBtn.addEventListener('click', function () {
+            var keys = selectedResourceKeys();
+            if (!keys.length) { UI.toast('请先勾选要设为私密的资源'); return; }
+            setPrivateState('resources', keys, true);
+          });
+          var pubBtn = bar.querySelector('[data-admin-public-res]');
+          if (pubBtn) pubBtn.addEventListener('click', function () {
+            var keys = selectedResourceKeys();
+            if (!keys.length) { UI.toast('请先勾选要取消私密的资源'); return; }
+            setPrivateState('resources', keys, false);
+          });
           var del = bar.querySelector('[data-admin-delete-res]');
           if (del) del.addEventListener('click', deleteSelectedResources);
         });

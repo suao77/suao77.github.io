@@ -18,7 +18,8 @@
   if (!data || !main) return;
 
   var files = data.files || {};
-  var keys = Object.keys(files);
+  var allKeys = Object.keys(files);
+  var keys = allKeys.slice();
   var rootName = data.rootName || '资源';
   var UI = window.SiteUI || {
     escapeHtml: function (s) { return String(s); },
@@ -28,6 +29,14 @@
   };
   function esc(s) { return UI.escapeHtml(s == null ? '' : s); }
   function norm(s) { return String(s == null ? '' : s).toLowerCase(); }
+  function isAdmin() { return !!(window.SiteAdmin && window.SiteAdmin.isActive && window.SiteAdmin.isActive()); }
+  function refreshKeys() {
+    keys = allKeys.filter(function (k) {
+      var f = files[k] || {};
+      return !f.private || isAdmin();
+    });
+    refreshKeys();
+  }
 
   function cloneTree(node) {
     if (!node || node.type !== 'dir') return null;
@@ -114,7 +123,7 @@
   var selected = Object.create(null);
   var selectedOrder = [];
 
-  function selectedKeys() { return selectedOrder.filter(function (k) { return selected[k]; }); }
+  function selectedKeys() { return selectedOrder.filter(function (k) { return selected[k] && keys.indexOf(k) >= 0; }); }
   function setSelected(k, on) {
     if (on) {
       if (!selected[k]) { selected[k] = true; selectedOrder.push(k); }
@@ -322,7 +331,7 @@
     var dir = f.dir || '';
     var checked = selected[key] ? ' checked' : '';
     var selectedCls = selected[key] ? ' selected' : '';
-    var sub = (q && dir ? dir + ' · ' : '') + (dir ? '在 ' + dir + ' 文件夹' : '在根目录');
+    var sub = (q && dir ? dir + ' · ' : '') + (dir ? '在 ' + dir + ' 文件夹' : '在根目录') + (f.private ? ' · 私密' : '');
     return '<div class="file-row resource-row' + selectedCls + '" data-key="' + esc(key) + '">' +
       '<label class="resource-check">' +
         '<input type="checkbox" class="check" data-check="' + esc(key) + '"' + checked + ' aria-label="选择 ' + esc(f.name || key) + '">' +
@@ -383,6 +392,7 @@
     main.innerHTML = out;
   }
   function renderAll() {
+    refreshKeys();
     if (backLink) {
       if (!currentDir) {
         backLink.href = 'index.html';
@@ -586,6 +596,7 @@
     if (clearBtn) clearBtn.hidden = true;
     renderAll();
   });
+  document.addEventListener('siteadmin:change', function () { refreshKeys(); renderAll(); });
   currentDir = readHashDir();
   renderAll();
 })();
