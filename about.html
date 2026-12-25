@@ -21,25 +21,32 @@
 
 <main class="page">
   <div class="container">
-    <div class="reader-layout">
-      <article class="reader">
-        <div class="reader-toolbar">
-          <a class="reader-back" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回</a>
-        </div>
-        <h1 class="reader-title">关于我</h1>
-        <div class="reader-card">
+    <div class="page-nav">
+      <a class="page-back" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-left"></use></svg>返回</a>
+      <a class="page-back page-home-link" href="index.html"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-home"></use></svg>回到主页</a>
+    </div>
+    <div class="page-head" data-reveal>
+      <div>
+        <p class="eyebrow">About</p>
+        <h1 class="page-title">关于我</h1>
+      </div>
+    </div>
+    <div class="toolbar"></div>
+    <div class="notes-layout" style="grid-template-columns: minmax(0, 1fr);">
+      <section class="notes-main" id="aboutMain" aria-live="polite">
+        <div class="reader-card" style="padding: 24px 28px;">
           <div class="prose" id="aboutContent">
             <p>加载中…</p>
           </div>
         </div>
-      </article>
+      </section>
     </div>
   </div>
 </main>
 
-  <script src="assets/vendor/marked.min.js"></script>
-  <script src="assets/markdown.js?v=2"></script>
-<script src="assets/script.js?v=13"></script>
+<script src="assets/vendor/marked.min.js"></script>
+<script src="assets/script.js?v=14"></script>
+<script src="assets/markdown.js?v=2"></script>
 <script src="assets/about.js?v=3"></script>
 </body>
 </html>

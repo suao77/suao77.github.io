@@ -21,10 +21,7 @@
   function esc(s) { return UI.escapeHtml(s == null ? '' : s); }
   function isAdmin() { return !!(window.SiteAdmin && window.SiteAdmin.isActive && window.SiteAdmin.isActive()); }
   function refreshKeys() {
-    keys = allKeys.filter(function (k) {
-      var f = files[k] || {};
-      return !f.private || isAdmin();
-    });
+    keys = allKeys.slice();
     if (totalEl) totalEl.textContent = String(keys.length);
   }
   function norm(s) { return String(s == null ? '' : s).toLowerCase(); }
@@ -185,7 +182,7 @@
         '<span class="file-title">' + hi(title, q) + '</span>' +
         '<span class="file-excerpt">' + hi(excerpt, q) + '</span>' +
       '</span>' +
-      '<span class="file-meta">' + (f.private ? '<span class="private-badge">私密</span>' : '') + '<span class="file-tag">' + metaDir + (f.words || 0) + ' 字</span><span>' + UI.formatDate(f.modifiedAt) + '</span></span>' +
+      '<span class="file-meta"><span class="file-tag">' + metaDir + (f.words || 0) + ' 字</span><span>' + UI.formatDate(f.modifiedAt) + '</span></span>' +
       '<svg class="icon file-arrow" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"></use></svg>' +
     '</a>';
     if (isAdmin()) {

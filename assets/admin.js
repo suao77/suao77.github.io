@@ -419,6 +419,7 @@
     Object.keys(files).forEach(function (k) {
       var d = dirName(k);
       if (d) dirs.push(d);
+      if (files[k] && Object.prototype.hasOwnProperty.call(files[k], 'private')) delete files[k].private;
     });
     data.folders = cleanFolderList(dirs);
     data.generatedAt = new Date().toISOString();
@@ -534,6 +535,7 @@
             '<div class="sa-field"><span>所在文件夹</span><div class="sa-path-static" id="saEditDirLabel">根目录</div><input id="saEditDir" type="hidden"></div>' +
             '<label class="sa-field"><span>文件名</span><input id="saEditFile" type="text" placeholder="例如 错题整理.md"></label>' +
           '</div>' +
+          '<label class="sa-field" id="saEditTitleRow" style="margin-top:10px"><span>笔记名称</span><input id="saEditTitle" type="text" placeholder="显示在列表和阅读页上的标题"></label>' +
           '<div class="sa-editor-toolbar">' +
             '<div class="sa-tabs"><button type="button" data-sa-mode="write" class="active">编辑</button><button type="button" data-sa-mode="preview">预览</button></div>' +
             '<span class="sa-count" id="saEditCount">0 字</span>' +
@@ -786,12 +788,15 @@
     ensureModals();
     state.editor = { kind: opts.kind, key: opts.key || null, content: opts.content || '' };
     var isNote = opts.kind === 'note';
+    var noteTitle = opts.title || (opts.file ? stripExt(opts.file) : '');
     $('saEditorTitle').textContent = isNote ? (opts.key ? '编辑笔记' : '新建笔记') : '编辑关于我';
     $('saEditorEyebrow').textContent = isNote ? 'Note' : 'About';
     $('saEditorPathRow').hidden = !isNote;
     $('saEditDir').value = isNote ? (opts.dir || '') : '';
     if ($('saEditDirLabel')) $('saEditDirLabel').textContent = isNote && opts.dir ? opts.dir : '根目录';
     $('saEditFile').value = isNote ? (opts.file || '') : '';
+    if ($('saEditTitle')) $('saEditTitle').value = isNote ? noteTitle : '';
+    if ($('saEditTitleRow')) $('saEditTitleRow').hidden = !isNote;
     $('saEditText').value = opts.content || '';
     $('saEditPreview').innerHTML = '';
     $('saEditPreview').hidden = true;
@@ -815,7 +820,7 @@
     var files = (window.SITE_NOTES && window.SITE_NOTES.files) || {};
     var f = files[key];
     if (!f) { UI.toast('没有找到这篇笔记'); return; }
-    openEditor({ kind: 'note', key: key, dir: f.dir || '', file: f.name || baseName(key), content: f.content || '' });
+    openEditor({ kind: 'note', key: key, dir: f.dir || '', file: f.name || baseName(key), title: f.title || stripExt(f.name || baseName(key)), content: f.content || '' });
   }
   function openAboutEditor() {
     if (!state.active) { showLogin(); return; }
@@ -833,8 +838,10 @@
     var errEl = 'saEditorError';
     setError(errEl, '');
     var path = null;
+    var rawTitle = '';
     if (editor.kind === 'note') {
       var rawFile = $('saEditFile') ? String($('saEditFile').value || '').trim() : '';
+      rawTitle = $('saEditTitle') ? String($('saEditTitle').value || '').trim() : '';
       if (!rawFile) { setError(errEl, '请填写笔记文件名'); return; }
       if (rawFile.indexOf('/') >= 0 || rawFile.indexOf(String.fromCharCode(92)) >= 0) {
         setError(errEl, '文件名不能包含 / 或 ' + String.fromCharCode(92)); return;
@@ -851,10 +858,10 @@
         data.files = data.files || {};
         foldersOf(data);
         if (editor.key !== path && data.files[path]) throw new Error('已经存在同名笔记：' + path);
-        var oldPrivate = !!(editor.key && data.files[editor.key] && data.files[editor.key].private);
         if (editor.key && editor.key !== path) delete data.files[editor.key];
         var newRec = buildNoteRecord(path, content);
-        if (oldPrivate) newRec.private = true;
+        newRec.title = rawTitle || stripExt(baseName(path));
+        delete newRec.private;
         data.files[path] = newRec;
         finalizeData(data, 'notes');
         return saveRemoteFile('assets/data/notes.js', serializeNotes(data), (editor.key ? 'Update note ' : 'Add note ') + path);
@@ -864,15 +871,13 @@
     }
     chain.then(function () {
       hideModal('saEditorModal');
-        UI.toast('已保存，正在刷新本地页面…');
-      var page = document.body.dataset.page;
-      setTimeout(function () {
-        if (editor.kind === 'note' && page === 'note') {
-          reloadFresh('note.html?note=' + encodeURIComponent(path));
-        } else {
-          reloadFresh();
-        }
-      }, 700);
+      UI.toast('已保存，正在刷新本地页面…');
+      var onNotePage = !!document.getElementById('noteContent') || document.body.dataset.page === 'note';
+      if (editor.kind === 'note' && onNotePage) {
+        reloadFresh('note.html?note=' + encodeURIComponent(path));
+      } else {
+        reloadFresh();
+      }
       state.editor = null;
     }).catch(function (err) {
       setError(errEl, err && err.message ? err.message : '保存失败');
@@ -1293,7 +1298,7 @@
     if (!state.active) { showLogin(); return; }
     var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
     var keys = Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
-    if (!keys.length) { UI.toast('请先勾选要移动的笔记'); return; }
+    if (!keys.length) { moveCurrentNotesFolder(); return; }
     openFolderPicker({
       kicker: 'Move',
       title: '移动笔记',
@@ -1304,6 +1309,7 @@
       confirmText: '移动到这里'
     }).then(function (target) {
       if (target === null) return;
+      if (!window.confirm('确定把选中的 ' + keys.length + ' 篇笔记移动到「' + (target || '根目录') + '」吗？')) return;
       var plan = keys.map(function (k) {
         return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
       });
@@ -1339,6 +1345,7 @@
       }
       var newFolder = destParent ? destParent + '/' + base : base;
       if (newFolder === folder) { UI.toast('位置没有变化'); return; }
+      if (!window.confirm('确定把文件夹「' + folder + '」移动到「' + (destParent || '根目录') + '」吗？')) return;
       state.busy = true;
       loadDataFile('notes').then(function (pair) {
         var data = pair.data;
@@ -1356,7 +1363,7 @@
           forceSave: true,
           message: 'Move folder ' + folder + ' -> ' + newFolder,
           toast: '已把文件夹移动到「' + (destParent || '根目录') + '」，正在刷新…',
-          next: destParent ? 'notes.html#/' + encodePath(destParent) : 'notes.html'
+          next: 'notes.html#/' + encodePath(newFolder)
         });
       }).catch(function (err) {
         UI.toast('移动文件夹失败：' + (err && err.message ? err.message : err));
@@ -1383,6 +1390,7 @@
       if (name === null) return;
       var newFolder = parent ? parent + '/' + name : name;
       if (newFolder === folder) return;
+      if (!window.confirm('确定把文件夹「' + folder + '」重命名为「' + name + '」吗？')) return;
       state.busy = true;
       loadDataFile('notes').then(function (pair) {
         var data = pair.data;
@@ -1405,6 +1413,16 @@
         UI.toast('重命名失败：' + (err && err.message ? err.message : err));
       }).then(function () { state.busy = false; });
     });
+  }
+  function deleteNotesAction() {
+    if (!state.active) { showLogin(); return; }
+    var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
+    var keys = Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
+    if (!keys.length) { deleteCurrentNotesFolder(); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    if (!window.confirm('确定删除选中的 ' + keys.length + ' 篇笔记吗？删除后会直接发布到线上。')) return;
+    state.busy = true;
+    deleteNotesByKeys(keys, function () { reloadFresh(); }).then(function () { state.busy = false; });
   }
   function deleteCurrentNotesFolder() {
     if (!state.active) { showLogin(); return; }
@@ -1435,6 +1453,13 @@
     state.busy = true;
     loadDataFile('resources').then(function (pair) {
       var data = pair.data;
+      if (opts.moveFrom && opts.moveTo) {
+        if (opts.destParent && data.folders.indexOf(opts.destParent) < 0) throw new Error('目标文件夹不存在：' + opts.destParent);
+        if (data.folders.indexOf(opts.moveTo) >= 0) throw new Error('目标位置已有同名文件夹：' + opts.moveTo);
+        plan = keysUnderFolder(data.files, opts.moveFrom).map(function (k) {
+          return { old: k, new: opts.moveTo + k.slice(opts.moveFrom.length) };
+        });
+      }
       if (opts.renameFrom && opts.renameTo) {
         plan = keysUnderFolder(data.files, opts.renameFrom).map(function (k) {
           return { old: k, new: opts.renameTo + k.slice(opts.renameFrom.length) };
@@ -1513,7 +1538,7 @@
     var api = window.SiteResourcesAdmin;
     if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return; }
     var keys = api.selectedKeys();
-    if (!keys.length) { UI.toast('请先勾选要移动的资源'); return; }
+    if (!keys.length) { moveCurrentResourcesFolder(); return; }
     openFolderPicker({
       kicker: 'Move',
       title: '移动资源',
@@ -1524,6 +1549,7 @@
       confirmText: '移动到这里'
     }).then(function (target) {
       if (target === null) return;
+      if (!window.confirm('确定把选中的 ' + keys.length + ' 个资源移动到「' + (target || '根目录') + '」吗？')) return;
       var plan = keys.map(function (k) {
         return { old: k, new: target ? target + '/' + baseName(k) : baseName(k) };
       });
@@ -1531,6 +1557,47 @@
         targetFolder: target,
         message: 'Move resources to ' + (target || '/'),
         toast: '已移动 ' + plan.length + ' 个资源，正在刷新…'
+      });
+    });
+  }
+  function moveCurrentResourcesFolder() {
+    if (!state.active) { showLogin(); return; }
+    var folder = currentHashDir();
+    if (!folder) { UI.toast('请先进入要移动的文件夹'); return; }
+    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+    var pickerFolders = foldersFromSite(window.SITE_RESOURCES).filter(function (f) {
+      return f !== folder && f.indexOf(folder + '/') !== 0;
+    });
+    var initialParent = folder.split('/').slice(0, -1).join('/');
+    openFolderPicker({
+      kicker: 'Move folder',
+      title: '移动当前文件夹',
+      desc: '选择把「' + folder + '」移动到哪个父文件夹下：',
+      folders: pickerFolders,
+      rootLabel: '根目录（资源）',
+      initial: initialParent,
+      confirmText: '移动到这里'
+    }).then(function (destParent) {
+      if (destParent === null) return;
+      var base = folder.split('/').pop();
+      if (destParent === folder || (destParent && destParent.indexOf(folder + '/') === 0)) {
+        UI.toast('不能移动到自身或自己的子文件夹'); return;
+      }
+      var newFolder = destParent ? destParent + '/' + base : base;
+      if (newFolder === folder) { UI.toast('位置没有变化'); return; }
+      if (!window.confirm('确定把文件夹「' + folder + '」移动到「' + (destParent || '根目录') + '」吗？')) return;
+      applyResourceMove([], {
+        moveFrom: folder,
+        moveTo: newFolder,
+        destParent: destParent,
+        folderTransform: function (f) {
+          return (f === folder || f.indexOf(folder + '/') === 0) ? newFolder + f.slice(folder.length) : f;
+        },
+        targetFolder: destParent,
+        forceSave: true,
+        message: 'Move folder ' + folder + ' -> ' + newFolder,
+        toast: '已把文件夹移动到「' + (destParent || '根目录') + '」，正在刷新…',
+        next: 'resources.html#/' + encodePath(newFolder)
       });
     });
   }
@@ -1554,6 +1621,7 @@
       if (name === null) return;
       var newFolder = parent ? parent + '/' + name : name;
       if (newFolder === folder) return;
+      if (!window.confirm('确定把文件夹「' + folder + '」重命名为「' + name + '」吗？')) return;
       applyResourceMove([], {
         renameFrom: folder,
         renameTo: newFolder,
@@ -1567,6 +1635,14 @@
         next: 'resources.html#/' + encodePath(newFolder)
       });
     });
+  }
+  function deleteResourcesAction() {
+    if (!state.active) { showLogin(); return; }
+    var api = window.SiteResourcesAdmin;
+    if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return; }
+    var keys = api.selectedKeys();
+    if (!keys.length) { deleteCurrentResourcesFolder(); return; }
+    deleteSelectedResources();
   }
   function deleteCurrentResourcesFolder() {
     if (!state.active) { showLogin(); return; }
@@ -1601,42 +1677,6 @@
     }).then(function () { state.busy = false; });
   }
 
-  function setPrivateState(kind, keys, makePrivate) {
-    if (!state.active) { showLogin(); return; }
-    if (!keys || !keys.length) {
-      UI.toast('请先勾选要操作的' + (kind === 'notes' ? '笔记' : '资源'));
-      return;
-    }
-    if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
-    state.busy = true;
-    loadDataFile(kind).then(function (pair) {
-      var data = pair.data;
-      var changed = 0;
-      keys.forEach(function (k) {
-        var rec = data.files[k];
-        if (!rec) return;
-        if (makePrivate) {
-          if (rec.private !== true) { rec.private = true; changed++; }
-        } else if (rec.private) {
-          delete rec.private;
-          changed++;
-        }
-      });
-      if (!changed) {
-        UI.toast('选中的内容已经是' + (makePrivate ? '私密' : '公开') + '状态');
-        return;
-      }
-      finalizeData(data, kind);
-      var msg = (makePrivate ? 'Make private: ' : 'Make public: ') + keys.join(', ');
-      return saveDataFile(kind, data, msg).then(function () {
-        UI.toast('已' + (makePrivate ? '设为私密' : '取消私密') + ' ' + changed + ' 项，正在刷新…');
-        reloadFresh();
-      });
-    }).catch(function (err) {
-      UI.toast('操作失败：' + (err && err.message ? err.message : err));
-    }).then(function () { state.busy = false; });
-  }
-
   /* ---------------- inject controls into normal pages ---------------- */
   function removePageControls() {
     var nodes = document.querySelectorAll('[data-sa-injected]');
@@ -1663,6 +1703,7 @@
     ensureModals();
     if (!state.active) return;
     var page = document.body.dataset.page;
+    var noteReader = page === 'notes' && !!document.getElementById('noteContent');
     if (page === 'home') {
       var links = document.querySelector('.profile-links');
       if (links) {
@@ -1683,20 +1724,16 @@
       }
       return;
     }
-    if (page === 'notes') {
+    if (page === 'notes' && !noteReader) {
       var toolbar = document.querySelector('.toolbar');
       if (!toolbar) return;
       addAdminBar(toolbar,
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-new-note><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建笔记</button>' +
         '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
-        '<button class="sa-btn" type="button" data-admin-move-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动到…</button>' +
-        '<button class="sa-btn" type="button" data-admin-move-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动当前文件夹</button>' +
-        '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名当前文件夹</button>' +
-        '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除当前文件夹</button>' +
-        '<button class="sa-btn" type="button" data-admin-private-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>设为私密</button>' +
-        '<button class="sa-btn" type="button" data-admin-public-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>取消私密</button>' +
-        '<button class="sa-btn" type="button" data-admin-select-all><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-check"></use></svg>全选当前页</button>' +
-        '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除选中</button>',
+        '<button class="sa-btn" type="button" data-admin-move-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动</button>' +
+        '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名</button>' +
+        '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-notes><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除</button>' +
+        '<button class="sa-btn" type="button" data-admin-select-all><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-check"></use></svg>全选</button>',
         function (bar) {
           var newBtn = bar.querySelector('[data-admin-new-note]');
           if (newBtn) newBtn.addEventListener('click', openNewNoteEditor);
@@ -1704,44 +1741,16 @@
           if (nfBtn) nfBtn.addEventListener('click', function () { createFolder('notes'); });
           var mvBtn = bar.querySelector('[data-admin-move-notes]');
           if (mvBtn) mvBtn.addEventListener('click', moveSelectedNotes);
-          var mfBtn = bar.querySelector('[data-admin-move-folder]');
-          if (mfBtn) mfBtn.addEventListener('click', moveCurrentNotesFolder);
           var rnBtn = bar.querySelector('[data-admin-rename-folder]');
           if (rnBtn) rnBtn.addEventListener('click', renameCurrentNotesFolder);
-          var dfBtn = bar.querySelector('[data-admin-delete-folder]');
-          if (dfBtn) dfBtn.addEventListener('click', deleteCurrentNotesFolder);
-          function selectedNoteKeys() {
-            var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
-            return Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
-          }
-          var privBtn = bar.querySelector('[data-admin-private-notes]');
-          if (privBtn) privBtn.addEventListener('click', function () {
-            var keys = selectedNoteKeys();
-            if (!keys.length) { UI.toast('请先勾选要设为私密的笔记'); return; }
-            setPrivateState('notes', keys, true);
-          });
-          var pubBtn = bar.querySelector('[data-admin-public-notes]');
-          if (pubBtn) pubBtn.addEventListener('click', function () {
-            var keys = selectedNoteKeys();
-            if (!keys.length) { UI.toast('请先勾选要取消私密的笔记'); return; }
-            setPrivateState('notes', keys, false);
-          });
+          var delBtn = bar.querySelector('[data-admin-delete-notes]');
+          if (delBtn) delBtn.addEventListener('click', deleteNotesAction);
           var selBtn = bar.querySelector('[data-admin-select-all]');
           if (selBtn) selBtn.addEventListener('click', function () {
             var boxes = document.querySelectorAll('#notesMain input[data-sa-check]');
             if (!boxes.length) { UI.toast('当前页没有可以勾选的笔记'); return; }
             var all = Array.prototype.every.call(boxes, function (cb) { return cb.checked; });
             Array.prototype.forEach.call(boxes, function (cb) { cb.checked = !all; });
-          });
-          var delBtn = bar.querySelector('[data-admin-delete-notes]');
-          if (delBtn) delBtn.addEventListener('click', function () {
-            var checked = document.querySelectorAll('#notesMain input[data-sa-check]:checked');
-            var keys = Array.prototype.map.call(checked, function (cb) { return cb.getAttribute('data-sa-check'); });
-            if (!keys.length) { UI.toast('请先勾选要删除的笔记'); return; }
-            if (!window.confirm('确定删除选中的 ' + keys.length + ' 篇笔记吗？删除后会直接发布到线上。')) return;
-            if (state.busy) return;
-            state.busy = true;
-            deleteNotesByKeys(keys, function () { reloadFresh(); }).then(function () { state.busy = false; });
           });
         });
       return;
@@ -1752,12 +1761,9 @@
       addAdminBar(rtoolbar,
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-upload><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-upload"></use></svg>上传文件</button>' +
         '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
-        '<button class="sa-btn" type="button" data-admin-move-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动到…</button>' +
-        '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名当前文件夹</button>' +
-        '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除当前文件夹</button>' +
-        '<button class="sa-btn" type="button" data-admin-private-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>设为私密</button>' +
-        '<button class="sa-btn" type="button" data-admin-public-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg>取消私密</button>' +
-        '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除选中</button>',
+        '<button class="sa-btn" type="button" data-admin-move-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动</button>' +
+        '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名</button>' +
+        '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除</button>',
         function (bar) {
           var up = bar.querySelector('[data-admin-upload]');
           if (up) up.addEventListener('click', openUpload);
@@ -1767,46 +1773,23 @@
           if (mvBtn) mvBtn.addEventListener('click', moveSelectedResources);
           var rnBtn = bar.querySelector('[data-admin-rename-folder]');
           if (rnBtn) rnBtn.addEventListener('click', renameCurrentResourcesFolder);
-          var dfBtn = bar.querySelector('[data-admin-delete-folder]');
-          if (dfBtn) dfBtn.addEventListener('click', deleteCurrentResourcesFolder);
-          function selectedResourceKeys() {
-            var api = window.SiteResourcesAdmin;
-            if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return []; }
-            return api.selectedKeys();
-          }
-          var privBtn = bar.querySelector('[data-admin-private-res]');
-          if (privBtn) privBtn.addEventListener('click', function () {
-            var keys = selectedResourceKeys();
-            if (!keys.length) { UI.toast('请先勾选要设为私密的资源'); return; }
-            setPrivateState('resources', keys, true);
-          });
-          var pubBtn = bar.querySelector('[data-admin-public-res]');
-          if (pubBtn) pubBtn.addEventListener('click', function () {
-            var keys = selectedResourceKeys();
-            if (!keys.length) { UI.toast('请先勾选要取消私密的资源'); return; }
-            setPrivateState('resources', keys, false);
-          });
-          var del = bar.querySelector('[data-admin-delete-res]');
-          if (del) del.addEventListener('click', deleteSelectedResources);
+          var delBtn = bar.querySelector('[data-admin-delete-res]');
+          if (delBtn) delBtn.addEventListener('click', deleteResourcesAction);
         });
       return;
     }
-    if (page === 'note' || page === 'about') {
+    if (noteReader || page === 'note') {
       var rt = document.querySelector('.reader-toolbar');
       if (!rt) return;
       var editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'sa-btn sa-btn-edit';
       editBtn.setAttribute('data-sa-injected', '1');
-      editBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>' + (page === 'note' ? '编辑笔记' : '编辑关于我');
-      if (page === 'note') {
-        var key = new URLSearchParams(location.search).get('note') || '';
-        var files = (window.SITE_NOTES && window.SITE_NOTES.files) || {};
-        if (!files[key]) { editBtn.remove(); return; }
-        editBtn.addEventListener('click', function () { openExistingNoteEditor(key); });
-      } else {
-        editBtn.addEventListener('click', openAboutEditor);
-      }
+      editBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>编辑笔记';
+      var key = new URLSearchParams(location.search).get('note') || '';
+      var files = (window.SITE_NOTES && window.SITE_NOTES.files) || {};
+      if (!files[key]) { editBtn.remove(); return; }
+      editBtn.addEventListener('click', function () { openExistingNoteEditor(key); });
       var actions = rt.querySelector('.sa-reader-actions');
       if (!actions) {
         var tocBtn = rt.querySelector('.toc-toggle');
@@ -1817,6 +1800,18 @@
         else rt.appendChild(actions);
       }
       actions.appendChild(editBtn);
+      return;
+    }
+    if (page === 'about') {
+      var atoolbar = document.querySelector('.toolbar');
+      if (!atoolbar) return;
+      addAdminBar(atoolbar,
+        '<button class="sa-btn sa-btn-primary" type="button" data-admin-edit-about><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>编辑关于我</button>',
+        function (bar) {
+          var b = bar.querySelector('[data-admin-edit-about]');
+          if (b) b.addEventListener('click', openAboutEditor);
+        });
+      return;
     }
   }
 

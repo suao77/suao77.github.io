@@ -50,11 +50,6 @@
     document.title = '未找到笔记 · suao77';
     return;
   }
-  if (f.private && !isAdmin()) {
-    showEmpty('私密笔记', '这篇笔记仅管理员登录后可见。');
-    document.title = '私密笔记 · suao77';
-    return;
-  }
 
   var title = f.title || f.name || key;
   document.title = title + ' · 笔记 · suao77';
@@ -112,7 +107,7 @@
   }
 
   /* prev / next in the same order as the data file */
-  var keys = Object.keys(files).filter(function (k) { return isAdmin() || !(files[k] || {}).private; });
+  var keys = Object.keys(files);
   var idx = keys.indexOf(key);
   var prevKey = idx > 0 ? keys[idx - 1] : null;
   var nextKey = idx >= 0 && idx < keys.length - 1 ? keys[idx + 1] : null;

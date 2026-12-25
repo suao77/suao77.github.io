@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — cache-first pages/assets, fresh mutable data */
 'use strict';
 
-const VERSION = 'suao77-v28';
+const VERSION = 'suao77-v29';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 const MUTABLE_PATHS = {
