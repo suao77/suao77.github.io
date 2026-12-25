@@ -156,10 +156,19 @@
   window.SiteAdminLoader = loadAdmin;
   if (hasAdminToken() && ['home', 'notes', 'note', 'resources', 'about'].indexOf(page) >= 0) loadAdmin();
 
-  /* service worker: cache only pages/assets actually visited (low traffic) */
+  /* service worker: fresh HTML/data now, self-updating clients */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {});
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        try { reg.update(); } catch (e) {}
+      }).catch(function () {});
+    });
+    var swReloaded = false;
+    try { swReloaded = sessionStorage.getItem('suao77-sw-reloaded') === '1'; } catch (e) {}
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (swReloaded) return;
+      try { sessionStorage.setItem('suao77-sw-reloaded', '1'); } catch (e) {}
+      window.location.reload();
     });
   }
 
