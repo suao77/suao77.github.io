@@ -40,6 +40,18 @@
       else root.textContent = md;
       var hs = (headings || []).filter(function (h) { return h.level >= 1 && h.level <= 4 && h.text; });
       if (!hs.length) {
+        /* about.md 没有标题时，用段落生成目录，保证“关于我”页面也有目录可用 */
+        hs = [];
+        Array.prototype.forEach.call(root.children || [], function (el, i) {
+          if (!el || el.tagName !== 'P') return;
+          var txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!txt) return;
+          var id = 'about-p-' + (hs.length + 1);
+          el.id = id;
+          hs.push({ id: id, text: txt.length > 18 ? txt.slice(0, 18) + '…' : txt, level: 2 });
+        });
+      }
+      if (!hs.length) {
         if (toggle) toggle.hidden = true;
         if (sidebar) sidebar.hidden = true;
         return;

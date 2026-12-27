@@ -2269,3 +2269,23 @@ button.profile-link { font-family: inherit; cursor: pointer; }
 
 /* private badge */
 .private-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(242, 199, 138, .45); color: var(--amber); font-size: 10.5px; letter-spacing: .05em; white-space: nowrap; margin-right: 6px; }
+
+/* admin controls: plain page buttons, tight above the content card */
+#noteAdminSlot:not(:empty) { margin-top: 14px; }
+#noteAdminSlot:not(:empty) .sa-admin-bar,
+#notesAdminSlot .sa-admin-bar,
+#resAdminSlot .sa-admin-bar,
+#aboutAdminSlot .sa-admin-bar {
+  margin: 0;
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#noteAdminSlot:not(:empty) + .reader-card { margin-top: 8px; }
+#notesAdminSlot:not(:empty),
+#resAdminSlot:not(:empty),
+#aboutAdminSlot:not(:empty) { margin-bottom: 8px; }
+#aboutAdminSlot:not(:empty) + .notes-main .about-reader-card { margin-top: 0; }
+#aboutContent p[id] { scroll-margin-top: 84px; }

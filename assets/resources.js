@@ -118,15 +118,13 @@
   var currentDir = '';
   var query = '';
   var selected = Object.create(null);
-  var selectedOrder = [];
 
-  function selectedKeys() { return selectedOrder.filter(function (k) { return selected[k] && keys.indexOf(k) >= 0; }); }
+  function selectedKeys() {
+    return keys.filter(function (k) { return !!selected[k]; });
+  }
   function setSelected(k, on) {
-    if (on) {
-      if (!selected[k]) { selected[k] = true; selectedOrder.push(k); }
-    } else {
-      delete selected[k];
-    }
+    if (on) selected[k] = true;
+    else delete selected[k];
   }
 
   /* ---------- ZIP (store, UTF-8 names) ---------- */
@@ -527,7 +525,6 @@
   if (clearSelBtn) {
     clearSelBtn.addEventListener('click', function () {
       selected = Object.create(null);
-      selectedOrder = [];
       renderAll();
     });
   }
@@ -576,7 +573,6 @@
     currentDir: function () { return currentDir; },
     clearSelection: function () {
       selected = Object.create(null);
-      selectedOrder = [];
       renderAll();
     },
     refresh: renderAll
