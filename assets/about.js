@@ -59,7 +59,7 @@
       }
       if (tree) {
         tree.innerHTML = hs.map(function (h) {
-          return '<a class="toc-link lv-' + Math.max(1, Math.min(4, h.level)) + '" href="#' + h.id + '" data-target="' + h.id + '">' + esc(h.text) + '</a>';
+          return '<a class="toc-link lv-' + Math.max(1, Math.min(4, h.level)) + '" href="#' + h.id + '" data-target="' + h.id + '">' + (h.html || esc(h.text)) + '</a>';
         }).join('');
         tree.addEventListener('click', function (ev) {
           var a = ev.target.closest ? ev.target.closest('.toc-link') : null;

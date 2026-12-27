@@ -155,7 +155,7 @@
     root.querySelectorAll('h1, h2, h3, h4').forEach(function (h, i) {
       var id = 'sec-' + (i + 1);
       h.id = id;
-      headings.push({ id: id, text: h.textContent.trim(), level: Number(h.tagName.charAt(1)) });
+      headings.push({ id: id, text: h.textContent.trim(), html: h.innerHTML, level: Number(h.tagName.charAt(1)) });
     });
     // wrap tables
     root.querySelectorAll('table').forEach(function (table) {

@@ -1292,7 +1292,8 @@ html[data-theme="light"] .prose code { background: rgba(23, 26, 36, 0.055); }
   position: fixed;
   z-index: 75;
   top: calc(clamp(12px, 2vh, 20px) + env(safe-area-inset-top));
-  right: 12px;
+  left: 12px;
+  right: auto;
   width: min(250px, 86vw);
   max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow: auto;
@@ -1301,7 +1302,7 @@ html[data-theme="light"] .prose code { background: rgba(23, 26, 36, 0.055); }
   border-radius: 18px;
   background: var(--panel-solid);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-  transform: translateX(110%);
+  transform: translateX(-110%);
   visibility: hidden;
   transition: transform 0.4s var(--ease-out), visibility 0.4s ease;
 }
@@ -1348,6 +1349,8 @@ html[data-theme="light"] .prose code { background: rgba(23, 26, 36, 0.055); }
 }
 .toc-link:hover { color: var(--text); }
 .toc-link.active { color: var(--accent); border-left-color: var(--accent); }
+.toc-link .katex { font-size: 0.95em; }
+.toc-link .katex-display { display: inline; margin: 0; }
 .toc-link.lv-2 { padding-left: 20px; }
 .toc-link.lv-3 { padding-left: 30px; font-size: 11.5px; }
 .toc-link.lv-4 { padding-left: 40px; font-size: 11.5px; }
@@ -2242,7 +2245,7 @@ button.profile-link { font-family: inherit; cursor: pointer; }
 @media (max-width: 720px) {
   #noteAdminSlot:not(:empty) { height: auto; margin-top: 8px; }
   #noteAdminSlot:not(:empty) .sa-admin-bar { position: static; }
-  #noteAdminSlot:not(:empty) + .reader-card { margin-top: 8px; }
+  #noteAdminSlot:not(:empty) + .reader-card { margin-top: 12px; }
 }
 
 /* touch devices: avoid sticky :hover/:active feedback after tapping or going back */
@@ -2289,7 +2292,7 @@ button.profile-link { font-family: inherit; cursor: pointer; }
   background: none;
   box-shadow: none;
 }
-#noteAdminSlot:not(:empty) + .reader-card { margin-top: 8px; }
+#noteAdminSlot:not(:empty) + .reader-card { margin-top: 16px; }
 #notesAdminSlot:not(:empty),
 #resAdminSlot:not(:empty),
 #aboutAdminSlot:not(:empty) { margin-bottom: 8px; }
