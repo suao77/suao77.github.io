@@ -556,9 +556,8 @@
           '</div>' +
           '<div class="sa-path-row" id="saEditorPathRow">' +
             '<div class="sa-field"><span>所在文件夹</span><div class="sa-path-static" id="saEditDirLabel">根目录</div><input id="saEditDir" type="hidden"></div>' +
-            '<label class="sa-field"><span>文件名</span><input id="saEditFile" type="text" placeholder="例如 错题整理.md"></label>' +
+            '<label class="sa-field"><span>笔记名称</span><input id="saEditFile" type="text" placeholder="例如 错题整理（自动保存为 .md）"></label>' +
           '</div>' +
-          '<label class="sa-field" id="saEditTitleRow" style="margin-top:10px"><span>笔记名称</span><input id="saEditTitle" type="text" placeholder="显示在列表和阅读页上的标题"></label>' +
           '<div class="sa-editor-toolbar">' +
             '<div class="sa-tabs"><button type="button" data-sa-mode="write" class="active">编辑</button><button type="button" data-sa-mode="preview">预览</button></div>' +
             '<span class="sa-count" id="saEditCount">0 字</span>' +
@@ -829,9 +828,9 @@
     $('saEditorPathRow').hidden = !isNote;
     $('saEditDir').value = isNote ? (opts.dir || '') : '';
     if ($('saEditDirLabel')) $('saEditDirLabel').textContent = isNote && opts.dir ? opts.dir : '根目录';
-    $('saEditFile').value = isNote ? (opts.file || '') : '';
+    $('saEditFile').value = isNote ? stripExt(opts.file || '') : '';
     if ($('saEditTitle')) $('saEditTitle').value = isNote ? noteTitle : '';
-    if ($('saEditTitleRow')) $('saEditTitleRow').hidden = !isNote;
+    if ($('saEditTitleRow')) $('saEditTitleRow').hidden = true;
     $('saEditText').value = opts.content || '';
     $('saEditPreview').innerHTML = '';
     $('saEditPreview').hidden = true;
@@ -888,10 +887,9 @@
     var rawTitle = '';
     if (editor.kind === 'note') {
       var rawFile = $('saEditFile') ? String($('saEditFile').value || '').trim() : '';
-      rawTitle = $('saEditTitle') ? String($('saEditTitle').value || '').trim() : '';
-      if (!rawFile) { setError(errEl, '请填写笔记文件名'); return; }
+      if (!rawFile) { setError(errEl, '请填写笔记名称'); return; }
       if (rawFile.indexOf('/') >= 0 || rawFile.indexOf(String.fromCharCode(92)) >= 0) {
-        setError(errEl, '文件名不能包含 / 或 ' + String.fromCharCode(92)); return;
+        setError(errEl, '笔记名称不能包含 / 或 ' + String.fromCharCode(92)); return;
       }
       try { path = normalizeNotePath($('saEditDir').value, rawFile); }
       catch (err) { setError(errEl, err.message); return; }
@@ -907,7 +905,7 @@
         if (editor.key !== path && data.files[path]) throw new Error('已经存在同名笔记：' + path);
         if (editor.key && editor.key !== path) delete data.files[editor.key];
         var newRec = buildNoteRecord(path, content);
-        newRec.title = rawTitle || stripExt(baseName(path));
+        newRec.title = stripExt(baseName(path));
         delete newRec.private;
         data.files[path] = newRec;
         finalizeData(data, 'notes');
