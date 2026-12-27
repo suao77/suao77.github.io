@@ -157,6 +157,7 @@
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
   updateOnScroll();
+  if (window.SiteAdmin && window.SiteAdmin.refresh) window.SiteAdmin.refresh();
   document.addEventListener('siteadmin:change', function () { location.reload(); });
   });
 })();

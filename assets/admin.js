@@ -515,11 +515,12 @@
       '<div class="sa-modal" id="saDescModal" role="dialog" aria-modal="true" aria-labelledby="saDescTitle" hidden>' +
         '<form class="sa-modal-card sa-login-card" id="saDescForm" novalidate>' +
           '<div class="sa-modal-head">' +
-            '<div><p class="eyebrow">Description</p><h2 id="saDescTitle">资源描述</h2></div>' +
+            '<div><p class="eyebrow">Edit</p><h2 id="saDescTitle">编辑资源</h2></div>' +
             '<button class="sa-x" type="button" data-sa-close="desc" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg></button>' +
           '</div>' +
           '<p class="sa-desc" id="saDescSub"></p>' +
-          '<label class="sa-field" style="margin-top:12px"><span>描述（显示在资源列表中，可留空）</span><textarea id="saDescInput" rows="4" maxlength="300" placeholder="例如：Minecraft 进度统计工具"></textarea></label>' +
+          '<label class="sa-field" style="margin-top:12px"><span>名称</span><input id="saResNameInput" type="text" maxlength="120" autocomplete="off" required></label>' +
+          '<label class="sa-field" style="margin-top:10px"><span>描述（可留空）</span><textarea id="saDescInput" rows="3" maxlength="300" placeholder="例如：Minecraft 进度统计工具"></textarea></label>' +
           '<p class="sa-error" id="saDescError" hidden></p>' +
           '<div class="sa-modal-actions"><button class="sa-btn" type="button" data-sa-close="desc">取消</button><button class="sa-btn sa-btn-primary" id="saDescSubmit" type="submit">保存</button></div>' +
         '</form>' +
@@ -853,8 +854,20 @@
     if (!state.active) { showLogin(); return; }
     var files = (window.SITE_NOTES && window.SITE_NOTES.files) || {};
     var f = files[key];
-    if (!f) { UI.toast('没有找到这篇笔记'); return; }
-    openEditor({ kind: 'note', key: key, dir: f.dir || '', file: f.name || baseName(key), title: f.title || stripExt(f.name || baseName(key)), content: f.content || '' });
+    if (f) {
+      openEditor({ kind: 'note', key: key, dir: f.dir || '', file: f.name || baseName(key), title: f.title || stripExt(f.name || baseName(key)), content: f.content || '' });
+      return;
+    }
+    UI.toast('正在读取笔记…');
+    getRemoteFile('assets/data/notes.js').then(function (file) {
+      var data = parseDataJs(file.content, 'SITE_NOTES');
+      var ff = (data.files || {})[key];
+      if (!ff) throw new Error('没有找到这篇笔记');
+      if (window.SITE_NOTES && window.SITE_NOTES.files) window.SITE_NOTES.files[key] = ff;
+      openEditor({ kind: 'note', key: key, dir: ff.dir || '', file: ff.name || baseName(key), title: ff.title || stripExt(ff.name || baseName(key)), content: ff.content || '' });
+    }).catch(function (err) {
+      UI.toast('打开失败：' + (err && err.message ? err.message : err));
+    });
   }
   function openAboutEditor() {
     if (!state.active) { showLogin(); return; }
@@ -1133,14 +1146,16 @@
     return new Promise(function (resolve) {
       if (descDialogResolver) { var old = descDialogResolver; descDialogResolver = null; old(null); }
       descDialogResolver = resolve;
-      $('saDescTitle').textContent = opts.title || '资源描述';
+      $('saDescTitle').textContent = opts.title || '编辑资源';
       $('saDescSub').textContent = opts.subtitle || '';
+      var nameInput = $('saResNameInput');
+      if (nameInput) { nameInput.value = opts.name || ''; }
       var input = $('saDescInput');
       input.value = opts.value || '';
       $('saDescSubmit').textContent = opts.confirmText || '保存';
       setError('saDescError', '');
       showModal('saDescModal');
-      setTimeout(function () { try { input.focus(); input.select(); } catch (e) {} }, 40);
+      setTimeout(function () { try { (nameInput || input).focus(); (nameInput || input).select(); } catch (e) {} }, 40);
     });
   }
   function closeDescDialog(value) {
@@ -1150,9 +1165,15 @@
     if (resolver) resolver(value);
   }
   function submitDescDialog() {
+    var nameInput = $('saResNameInput');
+    var name = nameInput ? String(nameInput.value || '').trim() : '';
+    if (nameInput && !name) { setError('saDescError', '请填写名称'); return; }
+    if (name && (name.indexOf('/') >= 0 || name.indexOf(String.fromCharCode(92)) >= 0 || name === '.' || name === '..')) {
+      setError('saDescError', '名称不能包含 / 或 ' + String.fromCharCode(92)); return;
+    }
     var input = $('saDescInput');
-    var value = input ? input.value.trim() : '';
-    closeDescDialog(value);
+    var desc = input ? String(input.value || '').trim() : '';
+    closeDescDialog({ name: name, desc: desc });
   }
   /* ---------------- installer-style folder picker ---------------- */
   var pickerResolver = null;
@@ -1725,31 +1746,63 @@
       });
     });
   }
-  function openResourceDescEditor() {
+  function openResourceEditor() {
     if (!state.active) { showLogin(); return; }
     var api = window.SiteResourcesAdmin;
     if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return; }
     var keys = api.selectedKeys();
-    if (!keys.length) { UI.toast('请先勾选要编辑描述的资源'); return; }
-    if (keys.length > 1) { UI.toast('一次只能编辑一个资源的描述'); return; }
+    if (!keys.length) { UI.toast('请先勾选要编辑的资源'); return; }
+    if (keys.length > 1) { UI.toast('编辑一次只能勾选一个资源'); return; }
     var key = keys[0];
     var f = (window.SITE_RESOURCES && window.SITE_RESOURCES.files && window.SITE_RESOURCES.files[key]) || {};
-    openDescDialog({ title: '编辑资源描述', subtitle: '资源：' + (f.name || key), value: f.desc || '', confirmText: '保存描述' }).then(function (desc) {
-      if (desc === null) return;
+    openDescDialog({ title: '编辑资源', subtitle: '文件夹：' + (f.dir || '根目录'), name: f.name || baseName(key), value: f.desc || '', confirmText: '保存' }).then(function (result) {
+      if (!result) return;
       if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+      var newName = String(result.name || '').trim();
+      var desc = String(result.desc || '').trim();
       state.busy = true;
       loadDataFile('resources').then(function (pair) {
         var data = pair.data;
         data.files = data.files || {};
-        if (!data.files[key]) throw new Error('资源不存在，可能刚被删除');
-        if (desc) data.files[key].desc = desc; else delete data.files[key].desc;
-        finalizeData(data, 'resources');
-        return saveRemoteFile('assets/data/resources.js', serializeResources(data), 'Update resource description: ' + key);
+        var rec = data.files[key];
+        if (!rec) throw new Error('资源不存在，可能刚被删除');
+        var dir = rec.dir || (key.indexOf('/') >= 0 ? dirName(key) : '');
+        var oldName = rec.name || baseName(key);
+        var newKey = key;
+        if (newName !== oldName) {
+          if (!newName) throw new Error('请填写名称');
+          newKey = dir ? dir + '/' + newName : newName;
+          if (newKey !== key && data.files[newKey]) throw new Error('该文件夹里已经有一个叫「' + newName + '」的文件');
+        }
+        var chain = Promise.resolve();
+        if (newKey !== key) {
+          chain = getRemoteBytes('resources/' + key).then(function (bytes) {
+            return uploadBinaryFile('resources/' + newKey, bytes, 'Rename resource ' + key + ' -> ' + newKey);
+          }).then(function () {
+            return deleteRemoteFile('resources/' + key, 'Delete old resource ' + key).catch(function (err) {
+              if (err && err.status === 404) return null;
+              throw err;
+            });
+          });
+        }
+        return chain.then(function () {
+          if (newKey !== key) {
+            delete data.files[key];
+            rec.name = newName;
+            rec.title = stripExt(newName);
+            rec.dir = dir;
+            rec.url = 'resources/' + encodePath(newKey);
+            data.files[newKey] = rec;
+          }
+          if (desc) data.files[newKey].desc = desc; else delete data.files[newKey].desc;
+          finalizeData(data, 'resources');
+          return saveRemoteFile('assets/data/resources.js', serializeResources(data), 'Edit resource ' + newKey);
+        });
       }).then(function () {
-        UI.toast('资源描述已保存，正在刷新…');
+        UI.toast('资源已保存，正在刷新…');
         reloadFresh();
       }).catch(function (err) {
-        UI.toast('保存描述失败：' + (err && err.message ? err.message : err));
+        UI.toast('保存失败：' + (err && err.message ? err.message : err));
       }).then(function () { state.busy = false; });
     });
   }
@@ -1878,9 +1931,8 @@
       addAdminBar(resSlot,
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-upload><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-upload"></use></svg>上传文件</button>' +
         '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
-        '<button class="sa-btn" type="button" data-admin-move-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动</button>' +
-        '<button class="sa-btn" type="button" data-admin-desc-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>描述</button>' +
-        '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名</button>' +
+        '<button class="sa-btn" type="button" data-admin-edit-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>编辑</button>' +
+        '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名文件夹</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除</button>',
         function (bar) {
           var up = bar.querySelector('[data-admin-upload]');
@@ -1889,8 +1941,8 @@
           if (nfBtn) nfBtn.addEventListener('click', function () { createFolder('resources'); });
           var mvBtn = bar.querySelector('[data-admin-move-res]');
           if (mvBtn) mvBtn.addEventListener('click', moveSelectedResources);
-          var descBtn = bar.querySelector('[data-admin-desc-res]');
-          if (descBtn) descBtn.addEventListener('click', openResourceDescEditor);
+          var editBtn = bar.querySelector('[data-admin-edit-res]');
+          if (editBtn) editBtn.addEventListener('click', openResourceEditor);
           var rnBtn = bar.querySelector('[data-admin-rename-folder]');
           if (rnBtn) rnBtn.addEventListener('click', renameCurrentResourcesFolder);
           var delBtn = bar.querySelector('[data-admin-delete-res]');
@@ -1902,8 +1954,7 @@
       var noteSlot = document.getElementById('noteAdminSlot');
       if (!noteSlot) return;
       var key = new URLSearchParams(location.search).get('note') || '';
-      var files = (window.SITE_NOTES && window.SITE_NOTES.files) || {};
-      if (!files[key]) return;
+      if (!key) return;
       var editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'sa-btn sa-btn-edit';
