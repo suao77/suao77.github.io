@@ -2335,6 +2335,8 @@ button.profile-link { font-family: inherit; cursor: pointer; }
 }
 .sidebar-toggle[hidden],
 .toc-toggle[hidden] { display: none !important; }
+.sidebar-toggle[aria-expanded="true"],
+.toc-toggle[aria-expanded="true"] { display: none !important; }
 .sidebar-toggle .icon,
 .toc-toggle .icon { width: 17px; height: 17px; }
 .sidebar-toggle:hover,
