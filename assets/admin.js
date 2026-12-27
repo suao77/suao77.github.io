@@ -799,6 +799,36 @@
     if (!ta || !el) return;
     el.textContent = countWords(ta.value) + ' 字';
   }
+  var previewDepsPromise = null;
+  function ensurePreviewDeps() {
+    if (window.SiteMarkdown && window.SiteMarkdown.mount) return Promise.resolve();
+    if (previewDepsPromise) return previewDepsPromise;
+    function loadScript(src) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = src; s.async = false;
+        s.onload = function () { resolve(); };
+        s.onerror = function () { reject(new Error('加载失败：' + src)); };
+        document.head.appendChild(s);
+      });
+    }
+    previewDepsPromise = new Promise(function (resolve, reject) {
+      var hasCss = Array.prototype.some.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+        return /katex\.min\.css/i.test(l.getAttribute('href') || '');
+      });
+      if (!hasCss) {
+        var link = document.createElement('link');
+        link.rel = 'stylesheet'; link.href = 'assets/vendor/katex/katex.min.css';
+        document.head.appendChild(link);
+      }
+      var p = Promise.resolve();
+      if (!(window.marked && typeof window.marked.parse === 'function')) p = p.then(function () { return loadScript('assets/vendor/marked.min.js'); });
+      if (!(window.katex && typeof window.katex.renderToString === 'function')) p = p.then(function () { return loadScript('assets/vendor/katex/katex.min.js'); });
+      if (!(window.SiteMarkdown && window.SiteMarkdown.mount)) p = p.then(function () { return loadScript('assets/markdown.js?v=3'); });
+      p.then(resolve, function (err) { previewDepsPromise = null; reject(err); });
+    });
+    return previewDepsPromise;
+  }
   function switchEditorMode(mode) {
     mode = mode === 'preview' ? 'preview' : 'write';
     var ta = $('saEditText');
@@ -809,9 +839,15 @@
     if (mode === 'preview') {
       ta.hidden = true;
       pv.hidden = false;
-      if (window.SiteMarkdown && window.SiteMarkdown.mount) window.SiteMarkdown.mount(pv, ta.value || '');
-      else if (window.marked && typeof window.marked.parse === 'function') pv.innerHTML = window.marked.parse(ta.value || '');
-      else pv.innerHTML = '<pre>' + esc(ta.value || '') + '</pre>';
+      pv.innerHTML = '<p style="color:var(--muted)">正在加载 Markdown 渲染器…</p>';
+      ensurePreviewDeps().then(function () {
+        if (pv.hidden) return;
+        if (window.SiteMarkdown && window.SiteMarkdown.mount) window.SiteMarkdown.mount(pv, ta.value || '');
+        else if (window.marked && typeof window.marked.parse === 'function') pv.innerHTML = window.marked.parse(ta.value || '');
+        else pv.innerHTML = '<pre>' + esc(ta.value || '') + '</pre>';
+      }).catch(function (err) {
+        pv.innerHTML = '<p class="sa-error">预览加载失败：' + esc(err && err.message ? err.message : err) + '</p>';
+      });
     } else {
       ta.hidden = false;
       pv.hidden = true;
