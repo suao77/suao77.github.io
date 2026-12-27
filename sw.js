@@ -1,7 +1,7 @@
 /* suao77.github.io service worker — cache-first pages/assets, fresh mutable data */
 'use strict';
 
-const VERSION = 'suao77-v32';
+const VERSION = 'suao77-v33';
 const CACHE = VERSION;
 const ORIGIN = self.location.origin;
 const MUTABLE_PATHS = {
@@ -10,7 +10,7 @@ const MUTABLE_PATHS = {
   '/assets/data/resources.js': true,
   '/assets/admin-config.js': true
 };
-const ADMIN_TTL = 10 * 60 * 1000;
+const ADMIN_TTL = 30 * 60 * 1000;
 function isMutable(pathname) {
   return MUTABLE_PATHS[pathname] || pathname.indexOf('/resources/') === 0;
 }
@@ -58,11 +58,18 @@ self.addEventListener('fetch', function (event) {
 
   if (isMutable(url.pathname)) {
     event.respondWith((async function () {
+      const cache = await caches.open(CACHE);
+      const key = ORIGIN + url.pathname;
+      const hit = await cache.match(key);
+      const localStamp = hit ? Number(hit.headers.get('X-Admin-Local') || 0) : 0;
+      /* The admin page writes the just-saved content into this cache with X-Admin-Local.
+         Serve it immediately so the refresh shows the change before GitHub Pages finishes rebuilding. */
+      if (hit && localStamp && Date.now() - localStamp < ADMIN_TTL) return hit;
       try {
-        return await fetch(req, { cache: 'no-store' });
+        const resp = await fetch(req, { cache: 'no-store' });
+        if (resp && resp.ok) await cache.put(key, resp.clone());
+        return resp;
       } catch (e) {
-        const cache = await caches.open(CACHE);
-        const hit = await cache.match(ORIGIN + url.pathname);
         if (hit) return hit;
         return new Response('', { status: 504 });
       }
