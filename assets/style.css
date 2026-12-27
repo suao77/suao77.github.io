@@ -2239,6 +2239,12 @@ button.profile-link { font-family: inherit; cursor: pointer; }
   .sa-modal-actions > .sa-btn { flex: 1 1 auto; }
 }
 
+@media (max-width: 720px) {
+  #noteAdminSlot:not(:empty) { height: auto; margin-top: 8px; }
+  #noteAdminSlot:not(:empty) .sa-admin-bar { position: static; }
+  #noteAdminSlot:not(:empty) + .reader-card { margin-top: 8px; }
+}
+
 /* touch devices: avoid sticky :hover/:active feedback after tapping or going back */
 @media (hover: none), (pointer: coarse) {
   .portal-card {
@@ -2271,7 +2277,7 @@ button.profile-link { font-family: inherit; cursor: pointer; }
 .private-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(242, 199, 138, .45); color: var(--amber); font-size: 10.5px; letter-spacing: .05em; white-space: nowrap; margin-right: 6px; }
 
 /* admin controls: plain page buttons, tight above the content card */
-#noteAdminSlot:not(:empty) { margin-top: 14px; }
+#noteAdminSlot:not(:empty) { margin-top: 0; height: 0; position: relative; z-index: 12; }
 #noteAdminSlot:not(:empty) .sa-admin-bar,
 #notesAdminSlot .sa-admin-bar,
 #resAdminSlot .sa-admin-bar,
@@ -2293,6 +2299,7 @@ button.profile-link { font-family: inherit; cursor: pointer; }
 /* note reader / about edit button: right aligned, right above the content card */
 #noteAdminSlot:not(:empty) .sa-admin-bar,
 #aboutAdminSlot:not(:empty) .sa-admin-bar { justify-content: flex-end; }
+#noteAdminSlot:not(:empty) .sa-admin-bar { position: absolute; right: 0; bottom: -4px; }
 
 /* Typora-like floating outline button at bottom-left */
 .sidebar-toggle,
