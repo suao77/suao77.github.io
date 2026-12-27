@@ -2288,6 +2288,13 @@ button.profile-link { font-family: inherit; cursor: pointer; }
   body[data-page="home"] .portal-card:hover .portal-arrow { transform: none; color: var(--faint); }
 }
 
+/* about page: tighten the gap between the title and the content card */
+body[data-page="about"] .page-head { margin-bottom: 14px; }
+body[data-page="about"] .about-reader-card { margin-top: 0; }
+#aboutContent p { margin: 0.65em 0; }
+#aboutContent > :first-child { margin-top: 0; }
+#aboutContent > :last-child { margin-bottom: 0; }
+
 /* private badge */
 .private-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(242, 199, 138, .45); color: var(--amber); font-size: 10.5px; letter-spacing: .05em; white-space: nowrap; margin-right: 6px; }
 
