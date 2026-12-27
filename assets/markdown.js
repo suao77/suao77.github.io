@@ -246,7 +246,7 @@
     });
     // copy buttons for code blocks
     root.querySelectorAll('pre').forEach(function (pre) {
-      if (pre.querySelector('.code-copy')) return;
+      if (pre.parentElement && pre.parentElement.classList.contains('code-block')) return;
       var code = pre.querySelector('code') || pre;
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -271,7 +271,11 @@
           ta.remove();
         }
       });
-      pre.appendChild(btn);
+      var wrap = document.createElement('div');
+      wrap.className = 'code-block';
+      pre.parentNode.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+      wrap.appendChild(btn);
     });
     return headings;
   }
