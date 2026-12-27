@@ -1349,6 +1349,18 @@ html[data-theme="light"] .prose code { background: rgba(23, 26, 36, 0.055); }
 }
 .toc-link:hover { color: var(--text); }
 .toc-link.active { color: var(--accent); border-left-color: var(--accent); }
+.tok-kw { color: #c792ea; }
+.tok-str { color: #a5d6a7; }
+.tok-num { color: #ffcb6b; }
+.tok-com { color: #7f8c9a; font-style: italic; }
+.tok-fn { color: #82aaff; }
+.tok-lit { color: #f78c6c; }
+html[data-theme="light"] .tok-kw { color: #8e24aa; }
+html[data-theme="light"] .tok-str { color: #1b7f3a; }
+html[data-theme="light"] .tok-num { color: #a15a00; }
+html[data-theme="light"] .tok-com { color: #7a8291; }
+html[data-theme="light"] .tok-fn { color: #2457c5; }
+html[data-theme="light"] .tok-lit { color: #c2185b; }
 .toc-link .katex { font-size: 0.95em; }
 .toc-link .katex-display { display: inline; margin: 0; }
 .toc-link.lv-2 { padding-left: 20px; }

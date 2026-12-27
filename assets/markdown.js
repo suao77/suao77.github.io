@@ -20,6 +20,59 @@
     });
   }
 
+  var CODE_KEYWORDS = {
+    js: 'async await break case catch class const continue debugger default delete do else export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield true false null undefined',
+    python: 'and as assert async await break class continue def del elif else except finally for global if import in is lambda nonlocal not or pass raise return try while with yield True False None self',
+    gdscript: 'extends class var func signal const enum static if elif else for while match break continue return pass and or not in is as self true false null int float bool String Vector2 Vector3 Color Node',
+    c: 'auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false null class public private protected virtual override template typename namespace using new delete this string String',
+    sh: 'if then else elif fi for while do done case esac function in select until time echo cd export local return exit set unset sudo apt git npm',
+    sql: 'select from where group by order having insert into values update set delete join left right inner outer on as and or not null is like limit offset distinct count sum avg min max create table alter drop index primary key foreign references',
+    generic: 'if else for while return function class const let var new this break continue import export from def in not and or None True False true false null undefined public private protected static void int float double string bool try catch throw'
+  };
+  function highlightLang(raw) {
+    var l = String(raw || '').toLowerCase();
+    if (/^(js|javascript|jsx|ts|typescript|tsx|json)$/.test(l)) return 'js';
+    if (/^(py|python)$/.test(l)) return 'python';
+    if (/^(gd|gdscript)$/.test(l)) return 'gdscript';
+    if (/^(c|cpp|c\+\+|cc|cxx|h|hpp|hxx|cs|csharp|java|kotlin|kt|go|golang|rust|rs|php)$/.test(l)) return 'c';
+    if (/^(sh|bash|shell|zsh|fish|console)$/.test(l)) return 'sh';
+    if (/^(css|scss|less)$/.test(l)) return 'css';
+    if (/^(html|xml|svg|vue)$/.test(l)) return 'html';
+    if (/^(sql|mysql|sqlite)$/.test(l)) return 'sql';
+    return 'generic';
+  }
+  function highlightCode(raw, lang) {
+    var group = highlightLang(lang);
+    var kw = {};
+    (CODE_KEYWORDS[group] || CODE_KEYWORDS.generic).split(/\s+/).forEach(function (s) { if (s) kw[s] = 1; });
+    var commentRe = '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/';
+    if (group === 'python' || group === 'sh') commentRe += '|#[^\\n]*';
+    if (group === 'sql') commentRe += '|--[^\\n]*';
+    if (group === 'html') commentRe += '|<!--[\\s\\S]*?-->';
+    var re = new RegExp('(' + commentRe + ')|("(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|\x60(?:\\\\.|[^\x60\\\\])*\x60)|(\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b)|([A-Za-z_$][\\w$]*)', 'g');
+    var out = '', last = 0, m;
+    while ((m = re.exec(raw))) {
+      out += escapeHtml(raw.slice(last, m.index));
+      var tok = m[0];
+      if (m[1]) out += '<span class="tok-com">' + escapeHtml(tok) + '</span>';
+      else if (m[2]) out += '<span class="tok-str">' + escapeHtml(tok) + '</span>';
+      else if (m[3]) out += '<span class="tok-num">' + escapeHtml(tok) + '</span>';
+      else {
+        var rest = raw.slice(re.lastIndex);
+        var nm = rest.match(/^\s*([\s\S])/);
+        var nextCh = nm ? nm[1] : '';
+        if (kw[tok]) out += '<span class="tok-kw">' + escapeHtml(tok) + '</span>';
+        else if (/^(true|false|null|None|True|False|undefined)$/.test(tok)) out += '<span class="tok-lit">' + escapeHtml(tok) + '</span>';
+        else if (nextCh === '(') out += '<span class="tok-fn">' + escapeHtml(tok) + '</span>';
+        else if (group === 'css' && nextCh === ':') out += '<span class="tok-kw">' + escapeHtml(tok) + '</span>';
+        else out += escapeHtml(tok);
+      }
+      last = re.lastIndex;
+    }
+    out += escapeHtml(raw.slice(last));
+    return out;
+  }
+
   function renderMath(tex, displayMode) {
     var source = fixMath(tex);
     if (window.katex && typeof window.katex.renderToString === 'function') {
@@ -183,6 +236,13 @@
         note.textContent = '（图片加载失败：' + (img.getAttribute('alt') || '未命名') + '）';
         img.replaceWith(note);
       }, { once: true });
+    });
+    // syntax-highlight fenced code blocks
+    root.querySelectorAll('pre code').forEach(function (code) {
+      if (code.getAttribute('data-hl') === '1') return;
+      var cm = /(?:^|\s)(?:language|lang)-([A-Za-z0-9_+#-]+)/.exec(code.className || '');
+      code.innerHTML = highlightCode(code.textContent || '', cm ? cm[1] : '');
+      code.setAttribute('data-hl', '1');
     });
     // copy buttons for code blocks
     root.querySelectorAll('pre').forEach(function (pre) {

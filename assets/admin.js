@@ -824,7 +824,7 @@
       var p = Promise.resolve();
       if (!(window.marked && typeof window.marked.parse === 'function')) p = p.then(function () { return loadScript('assets/vendor/marked.min.js'); });
       if (!(window.katex && typeof window.katex.renderToString === 'function')) p = p.then(function () { return loadScript('assets/vendor/katex/katex.min.js'); });
-      if (!(window.SiteMarkdown && window.SiteMarkdown.mount)) p = p.then(function () { return loadScript('assets/markdown.js?v=3'); });
+      if (!(window.SiteMarkdown && window.SiteMarkdown.mount)) p = p.then(function () { return loadScript('assets/markdown.js?v=4'); });
       p.then(resolve, function (err) { previewDepsPromise = null; reject(err); });
     });
     return previewDepsPromise;
