@@ -2289,3 +2289,46 @@ button.profile-link { font-family: inherit; cursor: pointer; }
 #aboutAdminSlot:not(:empty) { margin-bottom: 8px; }
 #aboutAdminSlot:not(:empty) + .notes-main .about-reader-card { margin-top: 0; }
 #aboutContent p[id] { scroll-margin-top: 84px; }
+
+/* note reader / about edit button: right aligned, right above the content card */
+#noteAdminSlot:not(:empty) .sa-admin-bar,
+#aboutAdminSlot:not(:empty) .sa-admin-bar { justify-content: flex-end; }
+
+/* Typora-like floating outline button at bottom-left */
+.sidebar-toggle,
+.toc-toggle {
+  position: fixed !important;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  right: auto;
+  top: auto;
+  z-index: 88;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--panel-solid) 88%, transparent);
+  color: var(--text-soft);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  font-size: 0;
+  letter-spacing: 0;
+  opacity: 0.9;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+.sidebar-toggle[hidden],
+.toc-toggle[hidden] { display: none !important; }
+.sidebar-toggle .icon,
+.toc-toggle .icon { width: 17px; height: 17px; }
+.sidebar-toggle:hover,
+.toc-toggle:hover { opacity: 1; color: var(--text); transform: translateY(-2px); }
+.sidebar-toggle[aria-expanded="true"],
+.toc-toggle[aria-expanded="true"] { color: var(--accent-strong); border-color: var(--accent); }
+.toolbar:has(> .sidebar-toggle:only-child) { display: none; }

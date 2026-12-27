@@ -13,6 +13,7 @@
   }
   function setSidebarOpen(open) {
     if (!sidebar) return;
+    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     sidebar.classList.toggle('open', open);
     if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (backdrop) backdrop.hidden = !open;
