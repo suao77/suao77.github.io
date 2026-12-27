@@ -512,6 +512,18 @@
           '<div class="sa-modal-actions"><button class="sa-btn" type="button" data-sa-close="folder">取消</button><button class="sa-btn sa-btn-primary" id="saFolderSubmit" type="submit">确定</button></div>' +
         '</form>' +
       '</div>' +
+      '<div class="sa-modal" id="saDescModal" role="dialog" aria-modal="true" aria-labelledby="saDescTitle" hidden>' +
+        '<form class="sa-modal-card sa-login-card" id="saDescForm" novalidate>' +
+          '<div class="sa-modal-head">' +
+            '<div><p class="eyebrow">Description</p><h2 id="saDescTitle">资源描述</h2></div>' +
+            '<button class="sa-x" type="button" data-sa-close="desc" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-close"></use></svg></button>' +
+          '</div>' +
+          '<p class="sa-desc" id="saDescSub"></p>' +
+          '<label class="sa-field" style="margin-top:12px"><span>描述（显示在资源列表中，可留空）</span><textarea id="saDescInput" rows="4" maxlength="300" placeholder="例如：Minecraft 进度统计工具"></textarea></label>' +
+          '<p class="sa-error" id="saDescError" hidden></p>' +
+          '<div class="sa-modal-actions"><button class="sa-btn" type="button" data-sa-close="desc">取消</button><button class="sa-btn sa-btn-primary" id="saDescSubmit" type="submit">保存</button></div>' +
+        '</form>' +
+      '</div>' +
       '<div class="sa-modal" id="saConfirmModal" role="dialog" aria-modal="true" aria-labelledby="saConfirmTitle" hidden>' +
         '<div class="sa-modal-card sa-confirm-card">' +
           '<div class="sa-modal-head">' +
@@ -603,6 +615,7 @@
         var which = close.getAttribute('data-sa-close');
         if (which === 'confirm') { closeConfirmDialog(false); return; }
         if (which === 'folder') { closeFolderDialog(null); return; }
+        if (which === 'desc') { closeDescDialog(null); return; }
         if (which === 'picker') { closeFolderPicker(null); return; }
         hideModal(which === 'login' ? 'saLoginModal' : which === 'password' ? 'saPasswordModal' : which === 'upload' ? 'saUploadModal' : 'saEditorModal');
         if (which === 'editor') state.editor = null;
@@ -611,6 +624,7 @@
       if (ev.target.classList && ev.target.classList.contains('sa-modal')) {
         if (ev.target.id === 'saConfirmModal') { closeConfirmDialog(false); return; }
         if (ev.target.id === 'saFolderModal') { closeFolderDialog(null); return; }
+        if (ev.target.id === 'saDescModal') { closeDescDialog(null); return; }
         if (ev.target.id === 'saPickerModal') { closeFolderPicker(null); return; }
         hideModal(ev.target.id);
         if (ev.target.id === 'saEditorModal') state.editor = null;
@@ -624,6 +638,8 @@
       if (pickerModal && !pickerModal.hidden) { closeFolderPicker(null); return; }
       var folderModal = $('saFolderModal');
       if (folderModal && !folderModal.hidden) { closeFolderDialog(null); return; }
+      var descModal = $('saDescModal');
+      if (descModal && !descModal.hidden) { closeDescDialog(null); return; }
       ['saLoginModal', 'saPasswordModal', 'saEditorModal', 'saUploadModal'].forEach(function (id) {
         var m = $(id);
         if (m && !m.hidden) { hideModal(id); if (id === 'saEditorModal') state.editor = null; }
@@ -643,6 +659,8 @@
     if (pwForm) pwForm.addEventListener('submit', function (ev) { ev.preventDefault(); submitPassword(); });
     var folderForm = $('saFolderForm');
     if (folderForm) folderForm.addEventListener('submit', function (ev) { ev.preventDefault(); submitFolderDialog(); });
+    var descForm = $('saDescForm');
+    if (descForm) descForm.addEventListener('submit', function (ev) { ev.preventDefault(); submitDescDialog(); });
     var pickerConfirm = $('saPickerConfirm');
     if (pickerConfirm) pickerConfirm.addEventListener('click', function () { closeFolderPicker(pickerSelected); });
     var confirmOk = $('saConfirmOk');
@@ -992,6 +1010,7 @@
         data.files = data.files || {};
         foldersOf(data);
         uploaded.forEach(function (it) {
+          var prev = data.files[it.key];
           data.files[it.key] = {
             name: it.name,
             title: stripExt(it.name),
@@ -1000,6 +1019,7 @@
             modifiedAt: it.modifiedAt,
             url: 'resources/' + encodePath(it.key)
           };
+          if (prev && prev.desc) data.files[it.key].desc = prev.desc;
         });
         finalizeData(data, 'resources');
         return saveRemoteFile('assets/data/resources.js', serializeResources(data), 'Update resources data');
@@ -1105,6 +1125,34 @@
       if (err) { setError('saFolderError', err); return; }
     }
     closeFolderDialog(value);
+  }
+  var descDialogResolver = null;
+  function openDescDialog(opts) {
+    opts = opts || {};
+    ensureModals();
+    return new Promise(function (resolve) {
+      if (descDialogResolver) { var old = descDialogResolver; descDialogResolver = null; old(null); }
+      descDialogResolver = resolve;
+      $('saDescTitle').textContent = opts.title || '资源描述';
+      $('saDescSub').textContent = opts.subtitle || '';
+      var input = $('saDescInput');
+      input.value = opts.value || '';
+      $('saDescSubmit').textContent = opts.confirmText || '保存';
+      setError('saDescError', '');
+      showModal('saDescModal');
+      setTimeout(function () { try { input.focus(); input.select(); } catch (e) {} }, 40);
+    });
+  }
+  function closeDescDialog(value) {
+    var resolver = descDialogResolver;
+    descDialogResolver = null;
+    hideModal('saDescModal');
+    if (resolver) resolver(value);
+  }
+  function submitDescDialog() {
+    var input = $('saDescInput');
+    var value = input ? input.value.trim() : '';
+    closeDescDialog(value);
   }
   /* ---------------- installer-style folder picker ---------------- */
   var pickerResolver = null;
@@ -1677,6 +1725,34 @@
       });
     });
   }
+  function openResourceDescEditor() {
+    if (!state.active) { showLogin(); return; }
+    var api = window.SiteResourcesAdmin;
+    if (!api || !api.selectedKeys) { UI.toast('资源列表还没有准备好'); return; }
+    var keys = api.selectedKeys();
+    if (!keys.length) { UI.toast('请先勾选要编辑描述的资源'); return; }
+    if (keys.length > 1) { UI.toast('一次只能编辑一个资源的描述'); return; }
+    var key = keys[0];
+    var f = (window.SITE_RESOURCES && window.SITE_RESOURCES.files && window.SITE_RESOURCES.files[key]) || {};
+    openDescDialog({ title: '编辑资源描述', subtitle: '资源：' + (f.name || key), value: f.desc || '', confirmText: '保存描述' }).then(function (desc) {
+      if (desc === null) return;
+      if (state.busy) { UI.toast('上一个操作还在进行，请稍候'); return; }
+      state.busy = true;
+      loadDataFile('resources').then(function (pair) {
+        var data = pair.data;
+        data.files = data.files || {};
+        if (!data.files[key]) throw new Error('资源不存在，可能刚被删除');
+        if (desc) data.files[key].desc = desc; else delete data.files[key].desc;
+        finalizeData(data, 'resources');
+        return saveRemoteFile('assets/data/resources.js', serializeResources(data), 'Update resource description: ' + key);
+      }).then(function () {
+        UI.toast('资源描述已保存，正在刷新…');
+        reloadFresh();
+      }).catch(function (err) {
+        UI.toast('保存描述失败：' + (err && err.message ? err.message : err));
+      }).then(function () { state.busy = false; });
+    });
+  }
   function deleteResourcesAction() {
     if (!state.active) { showLogin(); return; }
     var api = window.SiteResourcesAdmin;
@@ -1803,6 +1879,7 @@
         '<button class="sa-btn sa-btn-primary" type="button" data-admin-upload><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-upload"></use></svg>上传文件</button>' +
         '<button class="sa-btn" type="button" data-admin-new-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"></use></svg>新建文件夹</button>' +
         '<button class="sa-btn" type="button" data-admin-move-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>移动</button>' +
+        '<button class="sa-btn" type="button" data-admin-desc-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-notes"></use></svg>描述</button>' +
         '<button class="sa-btn" type="button" data-admin-rename-folder><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-folder"></use></svg>重命名</button>' +
         '<button class="sa-btn sa-btn-danger" type="button" data-admin-delete-res><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-trash"></use></svg>删除</button>',
         function (bar) {
@@ -1812,6 +1889,8 @@
           if (nfBtn) nfBtn.addEventListener('click', function () { createFolder('resources'); });
           var mvBtn = bar.querySelector('[data-admin-move-res]');
           if (mvBtn) mvBtn.addEventListener('click', moveSelectedResources);
+          var descBtn = bar.querySelector('[data-admin-desc-res]');
+          if (descBtn) descBtn.addEventListener('click', openResourceDescEditor);
           var rnBtn = bar.querySelector('[data-admin-rename-folder]');
           if (rnBtn) rnBtn.addEventListener('click', renameCurrentResourcesFolder);
           var delBtn = bar.querySelector('[data-admin-delete-res]');

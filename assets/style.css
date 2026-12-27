@@ -1045,6 +1045,14 @@ html[data-theme="light"] .portal-icon { background: rgba(255, 255, 255, 0.65); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.file-desc {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
 .file-meta {
   display: flex;
   flex-direction: column;

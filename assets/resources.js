@@ -329,13 +329,14 @@
     var checked = selected[key] ? ' checked' : '';
     var selectedCls = selected[key] ? ' selected' : '';
     var sub = (q && dir ? dir + ' · ' : '') + (dir ? '在 ' + dir + ' 文件夹' : '在根目录');
+    var desc = f.desc ? '<span class="file-desc">' + esc(f.desc) + '</span>' : '';
     return '<div class="file-row resource-row' + selectedCls + '" data-key="' + esc(key) + '">' +
       '<label class="resource-check">' +
         '<input type="checkbox" class="check" data-check="' + esc(key) + '"' + checked + ' aria-label="选择 ' + esc(f.name || key) + '">' +
         '<span class="file-icon"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-resource"></use></svg></span>' +
         '<span class="file-body">' +
           '<span class="file-title">' + hi(f.name || f.title || key, q) + '</span>' +
-          '<span class="file-excerpt">' + esc(sub) + '</span>' +
+          '<span class="file-excerpt">' + esc(sub) + '</span>' + desc +
         '</span>' +
       '</label>' +
       '<span class="file-meta"><span class="file-size">' + UI.formatSize(f.size) + '</span><span>' + UI.formatDate(f.modifiedAt) + '</span></span>' +
@@ -354,7 +355,7 @@
     var ql = norm(q);
     return keys.filter(function (k) {
       var f = files[k] || {};
-      return norm((f.name || '') + ' ' + (f.title || '') + ' ' + (f.dir || '')).indexOf(ql) >= 0;
+      return norm((f.name || '') + ' ' + (f.title || '') + ' ' + (f.dir || '') + ' ' + (f.desc || '')).indexOf(ql) >= 0;
     });
   }
   function renderDir() {
